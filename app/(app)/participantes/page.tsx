@@ -36,6 +36,12 @@ function fmtTel(t: string) {
   if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
   return t
 }
+// Mesmas regras de lib/cobrancaMensal.ts (LEMBRETE)
+const ATRASO_APOS_DIAS = 2
+const LEMBRETES_MAX = 3
+const diasAtraso = (c: Cobranca) => Math.floor((Date.now() - new Date(c.created_at).getTime()) / 86_400_000)
+const atrasada = (c: Cobranca) => c.status === 'pendente' && diasAtraso(c) >= ATRASO_APOS_DIAS
+
 const fmtData = (s: string | null) => s ? new Date(s).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'
 
 export default function ParticipantesPage() {
@@ -294,6 +300,7 @@ export default function ParticipantesPage() {
           <CardTitle className="text-base">Controle de Pagamento</CardTitle>
           <CardDescription>
             Cobranças individuais geradas na renovação. O robô dá baixa sozinho quando a pessoa encaminha o comprovante.
+            Pendente há {ATRASO_APOS_DIAS}+ dias vira atrasado e recebe lembrete a cada 2 dias (até {LEMBRETES_MAX}x, das 10h às 20h).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -321,12 +328,16 @@ export default function ParticipantesPage() {
                     </thead>
                     <tbody>
                       {lista.map(c => (
-                        <tr key={c.id} className={`border-b border-gray-100 ${c.status === 'pago' ? 'bg-green-50/40' : ''}`}>
+                        <tr key={c.id} className={`border-b border-gray-100 ${c.status === 'pago' ? 'bg-green-50/40' : atrasada(c) ? 'bg-red-50/50' : ''}`}>
                           <td className="px-3 py-2 font-medium">{c.participante}</td>
                           <td className="px-3 py-2 font-mono">{formatBRL(Number(c.valor))}</td>
-                          <td className="px-3 py-2"><Badge variant={STATUS[c.status].variant}>{STATUS[c.status].texto}</Badge></td>
+                          <td className="px-3 py-2">
+                            {atrasada(c)
+                              ? <Badge variant="destructive">Atrasado · {diasAtraso(c)} dia{diasAtraso(c) === 1 ? '' : 's'}</Badge>
+                              : <Badge variant={STATUS[c.status].variant}>{STATUS[c.status].texto}</Badge>}
+                          </td>
                           <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">
-                            {fmtData(c.ultima_cobranca_em)} ({c.mensagens_enviadas}x){c.pago_em ? ` · pago ${fmtData(c.pago_em)}` : ''}
+                            {fmtData(c.ultima_cobranca_em)} · {Math.max(0, c.mensagens_enviadas - 1)}/{LEMBRETES_MAX} lembretes{c.pago_em ? ` · pago ${fmtData(c.pago_em)}` : ''}
                           </td>
                           <td className="px-3 py-2 text-right whitespace-nowrap space-x-1">
                             {c.status !== 'pago' && c.status !== 'cancelado' && (<>

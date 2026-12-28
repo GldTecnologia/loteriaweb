@@ -132,6 +132,12 @@ export function iniciarAgendador() {
   }
   st.iniciado = true
   st.timer = setInterval(tick, 60_000)
+  // Lembretes de cobrança mensal em atraso (a cada 15 min; a função respeita 10h–20h e os intervalos)
+  const lembretes = () => import('./cobrancaMensal')
+    .then(m => m.enviarLembretesAtraso())
+    .catch(e => console.error('[LEMBRETE] Falha:', (e as Error).message))
+  setInterval(lembretes, 15 * 60_000)
+  setTimeout(lembretes, 60_000)
   console.log('[AGENDADOR] ✅ Agendador interno da conferência iniciado (verifica a cada 1 min).')
   setTimeout(tick, 15_000) // primeira verificação logo após subir
 }

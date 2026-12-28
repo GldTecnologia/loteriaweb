@@ -454,5 +454,7 @@ lembretes de cobrança.
   `valor a pagar ÷ soma das cotas`; o grupo continua recebendo o resumo e **cada pessoa recebe no privado**
   a mesma imagem de renovação com o PIX dela (valor × cotas, txid próprio) + pedido do comprovante
   (`lib/cobrancaMensal.ts`). Sem cadastro, nada muda (regra antiga, só no grupo).
+- **Lembrete de atraso** (`enviarLembretesAtraso`, a cada 15 min pelo agendador): pendente há 2+ dias recebe
+  "⏰ … em atraso há N dias" a cada 2 dias, até 3 vezes, das 10h às 20h. Em revisão ou pago não recebe.
 - Robô: comprovante casa pelo txid individual. Se a pessoa pagou pelo QR do grupo (sem txid), aprova quando o
   remetente tem **uma única** cobrança mensal pendente com aquele valor e o comprovante tem E2E; senão vai para revisão.

@@ -126,6 +126,7 @@ async function enviarCobrancaIndividual(a: {
   waJid: string; nome: string; cotas: number; valor: number; txid: string
   chave: { chave: string; nome: string | null; cidade: string | null } | null
   resumo: ResumoRenovacao | null
+  atraso?: { dias: number; modalidade: string | null; nomeGrupo: string | null; cicloInicio: number | null; cicloFim: number | null }
 }) {
   const primeiroNome = a.nome.split(' ')[0]
   const payload = a.chave
@@ -158,6 +159,16 @@ async function enviarCobrancaIndividual(a: {
       `👤 Olá, *${primeiroNome}*! Sua parte: *${formatBRL(a.valor)}*${cotasTxt}`, ``,
       `📲 Pague pelo QR Code acima ou pelo PIX Copia e Cola abaixo e *encaminhe o comprovante aqui* (print ou PDF).`,
       `Eu confiro e confirmo automaticamente ✅`,
+    ].join('\n'))
+  } else if (a.atraso) {
+    const at = a.atraso
+    if (qr) await enviarImagemBuffer(a.waJid, qr, `📷 QR Code PIX — ${formatBRL(a.valor)}`)
+    await enviarMensagem(a.waJid, [
+      `⏰ Olá, *${primeiroNome}*! Seu pagamento do bolão *${[at.modalidade, at.nomeGrupo].filter(Boolean).join(' · ')}* está *em atraso há ${at.dias} dia${at.dias === 1 ? '' : 's'}*.`, ``,
+      `💰 Sua parte: *${formatBRL(a.valor)}*${cotasTxt}`,
+      ...(at.cicloInicio ? [`🎯 Concursos ${at.cicloInicio} a ${at.cicloFim ?? at.cicloInicio}`] : []), ``,
+      `📲 Pague pelo QR Code acima ou pelo PIX Copia e Cola abaixo e *encaminhe o comprovante aqui* (print ou PDF).`,
+      `Se já pagou, é só mandar o comprovante que eu confirmo na hora ✅`,
     ].join('\n'))
   } else {
     // Reenvio / cobrança avulsa (sem resumo da renovação)
@@ -205,4 +216,65 @@ export async function gerarCobrancaAvulsa(nomeGrupo: string, modalidade: string,
     modalidade, nomeGrupo, valorRenov: total, acumulado: 0, valorPagar: total,
     valorPorCota, cicloInicio: inicio, cicloFim: fim,
   }, { comResumo: false })
+}
+
+// ─── Lembretes de atraso ─────────────────────────────────────────────────────
+// Cobrança mensal PENDENTE (não em revisão) com mais de LEMBRETE_APOS_DIAS desde a
+// criação recebe lembrete a cada LEMBRETE_INTERVALO_DIAS, no máximo LEMBRETE_MAX vezes,
+// entre LEMBRETE_HORA_INICIO e LEMBRETE_HORA_FIM (Brasília).
+export const LEMBRETE = { aposDias: 2, intervaloDias: 2, max: 3, horaInicio: 10, horaFim: 20 }
+const DIA = 86_400_000
+
+export function diasDeAtraso(createdAt: string, agora = Date.now()): number {
+  return Math.floor((agora - new Date(createdAt).getTime()) / DIA)
+}
+
+function horaSP(d = new Date()): number {
+  return Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(d))
+}
+
+export async function enviarLembretesAtraso(opts: { ignorarHorario?: boolean } = {}) {
+  const r = { enviados: 0, erros: 0 }
+  if (!opts.ignorarHorario) {
+    const h = horaSP()
+    if (h < LEMBRETE.horaInicio || h >= LEMBRETE.horaFim) return r
+  }
+  const db = createAdminClient()
+  const agora = Date.now()
+  const { data, error } = await db.from('cobrancas').select('*')
+    .eq('origem', 'mensal').eq('status', 'pendente')
+    .lte('created_at', new Date(agora - LEMBRETE.aposDias * DIA).toISOString())
+    .lt('mensagens_enviadas', 1 + LEMBRETE.max)
+    .limit(200)
+  if (error) { if (!/nome_grupo|participante_id/.test(error.message)) console.error('[LEMBRETE]', error.message); return r }
+
+  const chave = await chavePix()
+  for (const c of data || []) {
+    const ultima = c.ultima_cobranca_em ? new Date(c.ultima_cobranca_em).getTime() : 0
+    if (agora - ultima < LEMBRETE.intervaloDias * DIA - 30 * 60_000) continue
+    try {
+      const waJid = c.wa_jid || await resolverJid(c.telefone)
+      if (!waJid) continue
+      let cotas = 1
+      if (c.participante_id) {
+        const { data: p } = await db.from('participantes_grupo').select('cotas, ativo').eq('id', c.participante_id).maybeSingle()
+        if (p && p.ativo === false) continue
+        cotas = Number(p?.cotas) || 1
+      }
+      await enviarCobrancaIndividual({
+        waJid, nome: c.participante, cotas, valor: Number(c.valor), txid: c.txid, chave, resumo: null,
+        atraso: { dias: diasDeAtraso(c.created_at, agora), modalidade: c.modalidade, nomeGrupo: c.nome_grupo, cicloInicio: c.ciclo_inicio, cicloFim: c.ciclo_fim },
+      })
+      await db.from('cobrancas').update({
+        wa_jid: waJid, mensagens_enviadas: (c.mensagens_enviadas || 0) + 1, ultima_cobranca_em: new Date().toISOString(),
+      }).eq('id', c.id)
+      r.enviados++
+      console.log(`[LEMBRETE] ⏰ ${c.participante} (${c.nome_grupo}) — atraso ${diasDeAtraso(c.created_at, agora)} dia(s), lembrete ${(c.mensagens_enviadas || 1)}/${LEMBRETE.max}`)
+    } catch (e) {
+      r.erros++
+      console.error(`[LEMBRETE] Erro com ${c.participante}:`, (e as Error).message)
+    }
+    await sleep(3000)
+  }
+  return r
 }
