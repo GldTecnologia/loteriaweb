@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { isAdminEmail } from '@/lib/auth'
-import { statusAgendador, salvarConfig, rodarAgora, horaValida, type ConfigAgendador } from '@/lib/agendador'
+import { statusAgendador, salvarConfig, rodarAgora, validarAgendamento, type ConfigAgendador, type Agendamento } from '@/lib/agendador'
 
 async function exigirAdmin() {
   const { data: { user } } = await (await createClient()).auth.getUser()
@@ -16,21 +16,27 @@ export async function GET() {
 export async function PUT(req: Request) {
   if (!(await exigirAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 403 })
   const b = await req.json() as Partial<ConfigAgendador>
-  const dias = String(b.dias_semana ?? '').split(',').map(n => parseInt(n, 10)).filter(n => n >= 0 && n <= 6)
-  const cfg: ConfigAgendador = {
-    ativo: !!b.ativo,
-    dias_semana: [...new Set(dias)].sort().join(','),
-    hora_inicio: String(b.hora_inicio ?? ''),
-    hora_fim: String(b.hora_fim ?? ''),
-    intervalo_min: Number(b.intervalo_min),
-    repescagem_ate: String(b.repescagem_ate ?? ''),
+  if (!Array.isArray(b.agendamentos) || !b.agendamentos.length) {
+    return NextResponse.json({ erro: 'Cadastre ao menos um agendamento' }, { status: 400 })
   }
-  if (!horaValida(cfg.hora_inicio) || !horaValida(cfg.hora_fim)) return NextResponse.json({ erro: 'Horário inválido (use HH:MM)' }, { status: 400 })
-  if (cfg.hora_inicio > cfg.hora_fim) return NextResponse.json({ erro: 'Início deve ser antes do fim (a janela não atravessa a meia-noite; use a repescagem)' }, { status: 400 })
-  if (cfg.repescagem_ate && !horaValida(cfg.repescagem_ate)) return NextResponse.json({ erro: 'Horário da repescagem inválido' }, { status: 400 })
-  if (cfg.repescagem_ate && cfg.repescagem_ate >= cfg.hora_inicio) return NextResponse.json({ erro: 'Repescagem deve terminar antes do início da janela' }, { status: 400 })
-  if (!Number.isInteger(cfg.intervalo_min) || cfg.intervalo_min < 1 || cfg.intervalo_min > 180) return NextResponse.json({ erro: 'Intervalo deve ser de 1 a 180 minutos' }, { status: 400 })
-  if (!dias.length) return NextResponse.json({ erro: 'Escolha ao menos um dia' }, { status: 400 })
+  const agendamentos: Agendamento[] = b.agendamentos.map((a, i) => {
+    const dias = String(a.dias_semana ?? '').split(',').map(n => parseInt(n, 10)).filter(n => n >= 0 && n <= 6)
+    return {
+      id: String(a.id || `ag${Date.now()}${i}`),
+      nome: String(a.nome || '').trim().slice(0, 40) || `Agendamento ${i + 1}`,
+      ativo: a.ativo !== false,
+      dias_semana: [...new Set(dias)].sort().join(','),
+      hora_inicio: String(a.hora_inicio ?? ''),
+      hora_fim: String(a.hora_fim ?? ''),
+      intervalo_min: Number(a.intervalo_min),
+      repescagem_ate: String(a.repescagem_ate ?? ''),
+    }
+  })
+  for (const a of agendamentos) {
+    const erro = validarAgendamento(a)
+    if (erro) return NextResponse.json({ erro }, { status: 400 })
+  }
+  const cfg: ConfigAgendador = { ativo: !!b.ativo, agendamentos }
   try {
     await salvarConfig(cfg)
     return NextResponse.json({ ok: true, config: cfg })

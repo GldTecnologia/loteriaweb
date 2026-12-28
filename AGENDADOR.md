@@ -6,11 +6,14 @@ Configuração na tela **Agendador** (admin) → tabela `agendador_conferencia` 
 ## Como funciona
 
 - `instrumentation.ts` → `iniciarAgendador()` (`lib/agendador.ts`): verifica **a cada 1 minuto** se está na janela.
-- **Janela da noite:** nos dias marcados, de `hora_inicio` a `hora_fim`, roda a conferência a cada `intervalo_min`.
-- **Repescagem:** se o resultado oficial não saiu, continua na manhã seguinte (00:00 até `repescagem_ate`)
+- **Vários agendamentos** (coluna `agendamentos jsonb`), cada um com dias, início, fim, intervalo e repescagem.
+  Ex.: "Seg a Qui" 22:30–23:59 / "Sex" 21:30–23:59 / "Dom" 14:00–18:00. Vale o 1º da lista com janela aberta.
+- **Janela:** nos dias do agendamento, de `hora_inicio` a `hora_fim`, roda a conferência a cada `intervalo_min`.
+- **Repescagem:** se o resultado oficial não saiu, continua na manhã seguinte (00:00 até `repescagem_ate` do agendamento de ontem)
   usando **ontem** como dia de referência (respeita o `dias_sorteio` de cada grupo).
 - Cada grupo continua respeitando `jogos_mensal.dias_sorteio` (ex.: `1,2,3,4,5,7` = seg–sex + domingo).
 - Padrão (sem tabela/linha): ligado, todos os dias, 21:30–23:59, a cada 10 min, repescagem até 12:00.
+- Formato antigo (colunas `dias_semana`, `hora_inicio`… da linha única) é lido como o 1º agendamento.
 - Só liga em **produção** (`next start`). `CONFERENCIA_AGENDADOR=on|off` força.
 
 ## Conferência oficial

@@ -21,3 +21,6 @@ insert into public.agendador_conferencia (id) values (1) on conflict (id) do not
 
 -- Só o servidor (service role) lê/escreve
 alter table public.agendador_conferencia enable row level security;
+
+-- Parte 2: vários agendamentos (ex.: Seg a Qui 22:30, Sexta 21:30, Domingo 14:00)
+alter table public.agendador_conferencia add column if not exists agendamentos jsonb;

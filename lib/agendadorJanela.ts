@@ -1,15 +1,29 @@
 // lib/agendadorJanela.ts — regras de horário do agendador (sem dependências, testável)
+//
+// Vários agendamentos, cada um com seus dias/horários. Ex.:
+//   "Seg a Qui"  → 1,2,3,4  22:30–23:59
+//   "Sexta"      → 5        21:30–23:59
+//   "Domingo"    → 0        14:00–18:00
 
-export interface ConfigAgendador {
+export interface Agendamento {
+  id: string
+  nome: string
   ativo: boolean
-  dias_semana: string     // "0,1,2,3,4,5,6" (0 = domingo)
-  hora_inicio: string     // "21:30"
+  dias_semana: string     // "1,2,3,4" (0 = domingo … 6 = sábado)
+  hora_inicio: string     // "22:30"
   hora_fim: string        // "23:59"
-  intervalo_min: number   // 10
-  repescagem_ate: string  // "12:00" ou "" para desligar
+  intervalo_min: number   // repetir a cada N minutos dentro da janela
+  repescagem_ate: string  // manhã seguinte: continua até essa hora ("" = desliga)
 }
 
-export const CONFIG_PADRAO: ConfigAgendador = {
+export interface ConfigAgendador {
+  ativo: boolean                 // liga/desliga geral
+  agendamentos: Agendamento[]
+}
+
+export const AGENDAMENTO_PADRAO: Agendamento = {
+  id: 'padrao',
+  nome: 'Todos os dias',
   ativo: true,
   dias_semana: '0,1,2,3,4,5,6',
   hora_inicio: '21:30',
@@ -17,6 +31,10 @@ export const CONFIG_PADRAO: ConfigAgendador = {
   intervalo_min: 10,
   repescagem_ate: '12:00',
 }
+
+export const CONFIG_PADRAO: ConfigAgendador = { ativo: true, agendamentos: [AGENDAMENTO_PADRAO] }
+
+export const NOMES_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 // ─── Hora de Brasília ─────────────────────────────────────────────────────────
 
@@ -29,7 +47,7 @@ function agoraSP(d = new Date()) {
   return { dia, hhmm: `${hh}:${p.minute}` }
 }
 
-function diasSet(dias: string): Set<number> {
+export function diasSet(dias: string): Set<number> {
   return new Set(String(dias).split(/[,; ]+/).map(n => parseInt(n, 10)).filter(n => n >= 0 && n <= 6))
 }
 
@@ -37,17 +55,50 @@ export function horaValida(h: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(h)
 }
 
-/** Decide se roda agora e qual dia é a referência ("hoje é dia de conferir?"). */
-export function janelaAtual(cfg: ConfigAgendador, agora = new Date()):
-  { dentro: boolean; referencia: Date; tipo: 'noite' | 'repescagem' | null } {
+export interface Janela {
+  dentro: boolean
+  referencia: Date
+  tipo: 'janela' | 'repescagem' | null
+  agendamento: Agendamento | null
+}
+
+/**
+ * Decide se roda agora, por qual agendamento e qual é o dia de referência.
+ * 1º procura um agendamento cuja janela de HOJE está aberta;
+ * senão, um agendamento de ONTEM cuja repescagem ainda vale (referência = ontem).
+ */
+export function janelaAtual(cfg: ConfigAgendador, agora = new Date()): Janela {
+  const fora: Janela = { dentro: false, referencia: agora, tipo: null, agendamento: null }
+  if (!cfg.ativo) return fora
   const { dia, hhmm } = agoraSP(agora)
-  const dias = diasSet(cfg.dias_semana)
-  if (dias.has(dia) && hhmm >= cfg.hora_inicio && hhmm <= cfg.hora_fim) {
-    return { dentro: true, referencia: agora, tipo: 'noite' }
-  }
+  const ativos = cfg.agendamentos.filter(a => a.ativo)
+
+  const hoje = ativos.find(a => diasSet(a.dias_semana).has(dia) && hhmm >= a.hora_inicio && hhmm <= a.hora_fim)
+  if (hoje) return { dentro: true, referencia: agora, tipo: 'janela', agendamento: hoje }
+
   const ontem = (dia + 6) % 7
-  if (cfg.repescagem_ate && hhmm < cfg.repescagem_ate && hhmm < cfg.hora_inicio && dias.has(ontem)) {
-    return { dentro: true, referencia: new Date(agora.getTime() - 24 * 3600 * 1000), tipo: 'repescagem' }
+  const resp = ativos.find(a => a.repescagem_ate && diasSet(a.dias_semana).has(ontem) && hhmm < a.repescagem_ate)
+  if (resp) {
+    return { dentro: true, referencia: new Date(agora.getTime() - 24 * 3600 * 1000), tipo: 'repescagem', agendamento: resp }
   }
-  return { dentro: false, referencia: agora, tipo: null }
+  return fora
+}
+
+/** Valida um agendamento; retorna a mensagem de erro ou null. */
+export function validarAgendamento(a: Agendamento): string | null {
+  const nome = a.nome?.trim() || 'Agendamento'
+  if (!diasSet(a.dias_semana).size) return `${nome}: escolha ao menos um dia`
+  if (!horaValida(a.hora_inicio) || !horaValida(a.hora_fim)) return `${nome}: horário inválido (use HH:MM)`
+  if (a.hora_inicio > a.hora_fim) return `${nome}: início deve ser antes do fim (a janela não atravessa a meia-noite; use a repescagem)`
+  if (a.repescagem_ate && !horaValida(a.repescagem_ate)) return `${nome}: horário da repescagem inválido`
+  if (!Number.isInteger(a.intervalo_min) || a.intervalo_min < 1 || a.intervalo_min > 180) return `${nome}: intervalo deve ser de 1 a 180 minutos`
+  return null
+}
+
+/** "1,2,3,4" → "Seg a Qui"; "0,5" → "Dom, Sex" */
+export function descreverDias(dias: string): string {
+  const d = [...diasSet(dias)].sort()
+  if (d.length === 7) return 'Todos os dias'
+  const seq = d.length > 2 && d.every((v, i) => i === 0 || v === d[i - 1] + 1)
+  return seq ? `${NOMES_DIAS[d[0]]} a ${NOMES_DIAS[d[d.length - 1]]}` : d.map(i => NOMES_DIAS[i]).join(', ')
 }

@@ -9,8 +9,8 @@
 import { createAdminClient } from './supabase/admin'
 import { executarConferencia, type ItemResumo } from './confAutomatico'
 
-import { CONFIG_PADRAO, janelaAtual, type ConfigAgendador } from './agendadorJanela'
-export { CONFIG_PADRAO, janelaAtual, horaValida, type ConfigAgendador } from './agendadorJanela'
+import { CONFIG_PADRAO, janelaAtual, descreverDias, type ConfigAgendador, type Agendamento } from './agendadorJanela'
+export { CONFIG_PADRAO, janelaAtual, validarAgendamento, type ConfigAgendador, type Agendamento } from './agendadorJanela'
 
 interface EstadoAgendador {
   iniciado: boolean
@@ -20,6 +20,7 @@ interface EstadoAgendador {
   ultimaOrigem: string | null
   ultimoResumo: ItemResumo[] | null
   tabelaExiste: boolean
+  colunaAgendamentos: boolean   // MIGRATION_AGENDADOR.sql (parte 2) já rodada?
 }
 
 declare global {
@@ -30,7 +31,7 @@ function estado(): EstadoAgendador {
   if (!global._agendador) {
     global._agendador = {
       iniciado: false, timer: null, ultimaTentativa: 0,
-      ultimaExecucao: null, ultimaOrigem: null, ultimoResumo: null, tabelaExiste: true,
+      ultimaExecucao: null, ultimaOrigem: null, ultimoResumo: null, tabelaExiste: true, colunaAgendamentos: true,
     }
   }
   return global._agendador
@@ -54,13 +55,24 @@ export async function lerConfig(): Promise<ConfigAgendador> {
     if (error) throw error
     st.tabelaExiste = true
     if (!data) return CONFIG_PADRAO
+    st.colunaAgendamentos = 'agendamentos' in data
+    if (Array.isArray(data.agendamentos) && data.agendamentos.length) {
+      return { ativo: !!data.ativo, agendamentos: data.agendamentos as Agendamento[] }
+    }
+    // Formato antigo (um horário só) → vira o 1º agendamento da lista
+    const dias = data.dias_semana ?? '0,1,2,3,4,5,6'
     return {
       ativo: !!data.ativo,
-      dias_semana: data.dias_semana ?? CONFIG_PADRAO.dias_semana,
-      hora_inicio: data.hora_inicio ?? CONFIG_PADRAO.hora_inicio,
-      hora_fim: data.hora_fim ?? CONFIG_PADRAO.hora_fim,
-      intervalo_min: Number(data.intervalo_min) || CONFIG_PADRAO.intervalo_min,
-      repescagem_ate: data.repescagem_ate ?? '',
+      agendamentos: [{
+        id: 'padrao',
+        nome: descreverDias(dias),
+        ativo: true,
+        dias_semana: dias,
+        hora_inicio: data.hora_inicio ?? '21:30',
+        hora_fim: data.hora_fim ?? '23:59',
+        intervalo_min: Number(data.intervalo_min) || 10,
+        repescagem_ate: data.repescagem_ate ?? '',
+      }],
     }
   } catch (e) {
     if (/agendador_conferencia/.test((e as Error).message)) st.tabelaExiste = false
@@ -70,8 +82,13 @@ export async function lerConfig(): Promise<ConfigAgendador> {
 
 export async function salvarConfig(cfg: ConfigAgendador) {
   const { error } = await createAdminClient().from('agendador_conferencia')
-    .upsert({ id: 1, ...cfg, updated_at: new Date().toISOString() })
-  if (error) throw error
+    .upsert({ id: 1, ativo: cfg.ativo, agendamentos: cfg.agendamentos, updated_at: new Date().toISOString() })
+  if (error) {
+    if (/agendamentos/.test(error.message)) {
+      throw new Error('Rode no Supabase: alter table public.agendador_conferencia add column if not exists agendamentos jsonb;')
+    }
+    throw error
+  }
 }
 
 // ─── Execução ─────────────────────────────────────────────────────────────────
@@ -96,12 +113,11 @@ async function tick() {
   const st = estado()
   try {
     const cfg = await lerConfig()
-    if (!cfg.ativo) return
     const j = janelaAtual(cfg)
-    if (!j.dentro) return
-    if (Date.now() - st.ultimaTentativa < cfg.intervalo_min * 60_000) return
-    console.log(`[AGENDADOR] ⏰ Conferência automática (${j.tipo})`)
-    await rodarAgora(`agendador:${j.tipo}`, j.referencia)
+    if (!j.dentro || !j.agendamento) return
+    if (Date.now() - st.ultimaTentativa < j.agendamento.intervalo_min * 60_000) return
+    console.log(`[AGENDADOR] ⏰ Conferência automática — ${j.agendamento.nome} (${j.tipo})`)
+    await rodarAgora(`agendador:${j.agendamento.nome}:${j.tipo}`, j.referencia)
   } catch (e) {
     console.error('[AGENDADOR] Erro:', (e as Error).message)
   }
@@ -135,10 +151,12 @@ export async function statusAgendador() {
   return {
     config: cfg,
     tabelaExiste: st.tabelaExiste,
+    colunaAgendamentos: st.colunaAgendamentos,
     habilitadoNoAmbiente: agendadorHabilitadoNoAmbiente(),
     rodando: global._conf?.rodando ?? false,
-    dentroDaJanela: cfg.ativo && j.dentro,
+    dentroDaJanela: j.dentro,
     tipoJanela: j.tipo,
+    agendamentoAtual: j.agendamento?.nome ?? null,
     ultimaExecucao, ultimaOrigem, ultimoResumo,
   }
 }
