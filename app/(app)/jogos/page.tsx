@@ -10,10 +10,10 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { NumberPicker } from '@/components/NumberPicker'
 import { useToast } from '@/components/ui/toast'
-import { Ticket, Trash2, Plus, CheckCircle, Shuffle, ShoppingCart, AlertCircle, Layers, QrCode, XCircle } from 'lucide-react'
+import { Ticket, Trash2, Plus, CheckCircle, Shuffle, ShoppingCart, AlertCircle, Layers, QrCode, XCircle, Phone } from 'lucide-react'
 import { FaClover } from 'react-icons/fa6'
 import { TermosModal } from '@/components/TermosModal'
-import { pad2, pad3, numerosToAposta, formatBRL, formatDate } from '@/lib/utils'
+import { pad2, pad3, numerosToAposta, formatBRL, formatDate, normalizarTelefone } from '@/lib/utils'
 import { MODALIDADE_CONFIG } from '@/types'
 import type { Bolao, Modalidade, JogoStaging } from '@/types'
 import type { ReactNode } from 'react'
@@ -40,6 +40,7 @@ function JogosPageContent() {
 
   const [participante, setParticipante] = useState('')
   const [chavePix, setChavePix] = useState('')
+  const [telefone, setTelefone] = useState('')
   const [selecionados, setSelecionados] = useState<number[]>([])
   const [staging, setStaging] = useState<JogoStaging[]>([])
   const [nextSeq, setNextSeq] = useState('001')
@@ -165,6 +166,7 @@ function JogosPageContent() {
     if (!chavePix.trim()) { toast('Informe a chave PIX do participante', 'error'); return }
     const pixValidado = validarChavePixAuto(chavePix)
     if (!pixValidado.valido) { toast(pixValidado.erro ?? 'Chave PIX inválida', 'error'); return }
+    if (!normalizarTelefone(telefone)) { toast('Informe o WhatsApp com DDD (ex: 11999999999)', 'error'); return }
 
     const qtdNumeros = bolaoAtivo.qtd_numeros
     const qtdJogosMax = bolaoAtivo.qtd_jogos
@@ -231,6 +233,8 @@ function JogosPageContent() {
   async function confirmarTodos() {
     if (staging.length === 0) { toast('Nenhum jogo para confirmar', 'error'); return }
     if (!bolaoAtivo) return
+    const telefoneNorm = normalizarTelefone(telefone)
+    if (!telefoneNorm) { toast('Informe o WhatsApp com DDD (ex: 11999999999)', 'error'); return }
     const qtdJogosMax = bolaoAtivo.qtd_jogos ?? 99
     console.log('[confirmarTodos] qtdJogosMax:', qtdJogosMax, '| staging.length:', staging.length)
     setSalvando(true)
@@ -299,6 +303,7 @@ function JogosPageContent() {
         aposta: numerosToAposta(j.numeros),
         quantidade: j.quantidade,
         chave_pix: j.chavePix || null,
+        telefone: telefoneNorm,
         codigo_autenticacao: codigoAuth,
         status_pagamento: 'pendente' as const,
         data: new Date().toISOString(),
@@ -311,11 +316,26 @@ function JogosPageContent() {
 
       if (error) throw error
 
+      // Robô de pagamento: cria a cobrança e chama o participante no WhatsApp
+      try {
+        const r = await fetch('/api/cobrancas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ codigo_autenticacao: codigoAuth }),
+        })
+        const j = await r.json()
+        if (!r.ok || !j.ok) console.warn('[cobrancas]', j.erro)
+        else if (!j.enviada) toast('Não foi possível enviar a mensagem no WhatsApp. Confira o número.', 'info')
+      } catch (e) {
+        console.warn('[cobrancas]', (e as Error).message)
+      }
+
       toast(`${staging.length} jogo(s) registrado(s) com sucesso!`, 'success')
       setStaging([])
       setSelecionados([])
       setParticipante('')
       setChavePix('')
+      setTelefone('')
       setJogosSalvosParticipante(0)
       setNextSeq('001')
 
@@ -512,6 +532,37 @@ function JogosPageContent() {
                 {chavePix.trim() && !validarChavePixAuto(chavePix).valido && (
                   <p className="text-xs text-red-500">{validarChavePixAuto(chavePix).erro}</p>
                 )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="flex items-center gap-1.5">
+                  <Phone className="h-3.5 w-3.5 text-gray-400" />
+                  WhatsApp para confirmação do pagamento *
+                </Label>
+                <div className="relative">
+                  <Input
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder="DDD + número (ex: 11999999999)"
+                    value={telefone}
+                    onChange={e => setTelefone(e.target.value.replace(/[^\d()+\s-]/g, ''))}
+                    className={
+                      telefone.trim()
+                        ? normalizarTelefone(telefone) ? 'border-green-500 pr-9' : 'border-red-400 pr-9'
+                        : ''
+                    }
+                  />
+                  {telefone.trim() && (
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                      {normalizarTelefone(telefone)
+                        ? <CheckCircle className="h-4 w-4 text-green-600" />
+                        : <XCircle className="h-4 w-4 text-red-500" />}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-gray-500">
+                  Nosso robô vai te chamar nesse número para receber o comprovante do PIX.
+                </p>
               </div>
 
               {/* Regras fixas do bolão */}

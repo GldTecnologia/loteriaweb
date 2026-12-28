@@ -42,3 +42,6 @@ next-env.d.ts
 
 # WhatsApp session files
 /auth_info_baileys
+
+# Comprovantes reais de teste (dados pessoais)
+/comprovantes

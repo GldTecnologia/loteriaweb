@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@hapi/boom": "^10.0.1",
+    "@napi-rs/canvas": "0.1.100",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-label": "^2.1.8",
     "@radix-ui/react-progress": "^1.1.8",
@@ -34,12 +35,14 @@
     "lucide-react": "^1.16.0",
     "next": "16.2.6",
     "nodemailer": "^8.0.9",
+    "pdfjs-dist": "^5.7.284",
     "pino": "^10.3.1",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-icons": "^5.6.0",
     "tailwind-merge": "^3.6.0",
+    "tesseract.js": "^6.0.1",
     "uuid": "^14.0.0"
   },
   "devDependencies": {

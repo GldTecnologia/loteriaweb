@@ -10,7 +10,7 @@ import Link from 'next/link'
 import type { Jogo } from '@/types'
 import { Comprovante } from '@/components/Comprovante'
 import { QRCodePIX } from '@/components/QRCodePIX'
-import { formatBRL, formatDate } from '@/lib/utils'
+import { formatBRL, formatDate, txidDoCodigo, valorLote } from '@/lib/utils'
 import { Pix } from '@/lib/pix'
 
 // Captura o componente HTML e gera PDF
@@ -66,6 +66,7 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
   const [showEmail, setShowEmail]   = useState(false)
   const [enviando, setEnviando]     = useState(false)
   const [baixando, setBaixando]     = useState(false)
+  const [participantesLote, setParticipantesLote] = useState(1)
 
   useEffect(() => {
     async function load() {
@@ -77,6 +78,14 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
         .single()
 
       if (error || !jogoBase) { toast('Jogo não encontrado', 'error'); setLoading(false); return }
+
+      // Participantes distintos do lote (mesmo codigo_autenticacao): cada um paga 1 cota
+      if (jogoBase.codigo_autenticacao) {
+        const { data: lote } = await supabase
+          .from('jogos').select('participante').eq('codigo_autenticacao', jogoBase.codigo_autenticacao)
+        const distintos = new Set((lote || []).map(l => String(l.participante).trim().toUpperCase()))
+        setParticipantesLote(Math.max(1, distintos.size))
+      }
 
       if (jogoBase.bolao_id) {
         const { data: todos } = await supabase
@@ -131,14 +140,14 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
         const supabase  = createClient()
         const { data: chavePix } = await supabase.from('chave_pix').select('*').limit(1).single()
         if (chavePix && bolao) {
-          const authClean = (jogoBase?.codigo_autenticacao || '').replace(/-/g, '').toUpperCase()
+          const txid = txidDoCodigo(jogoBase?.codigo_autenticacao || '')
           const pix = new Pix(
             chavePix.chave,
-            `Auth:${authClean.slice(0, 16)}`,   // aparece no app do banco ao escanear
+            `Auth:${txid.slice(0, 16)}`,        // aparece no app do banco ao escanear
             chavePix.nome,
             chavePix.cidade,
-            authClean.slice(0, 25),             // txid para identificar o pagamento
-            bolao.valor_cota                    // valor unitário da cota, não o total
+            txid,                               // txid: o robô do WhatsApp usa para achar o lote
+            valorLote(bolao.valor_cota, participantesLote) // 1 cota por participante do lote
           )
           pixPayload = pix.getPayload()
           const qrDataUrl = await QRCodeLib.toDataURL(pixPayload, { width: 200, margin: 1 })
@@ -226,7 +235,7 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
 
       {/* QR PIX */}
       {showPix && jogoBase.bolao && (
-        <QRCodePIX jogo={jogoBase} onClose={() => setShowPix(false)} />
+        <QRCodePIX jogo={jogoBase} participantes={participantesLote} onClose={() => setShowPix(false)} />
       )}
 
       {/* Comprovante visual */}

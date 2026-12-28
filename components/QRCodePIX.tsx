@@ -4,18 +4,20 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
-import { Copy, CheckCircle, X, QrCode } from 'lucide-react'
+import { Copy, CheckCircle, X, QrCode, MessageCircle } from 'lucide-react'
 import { Pix } from '@/lib/pix'
 import QRCodeLib from 'qrcode'
 import type { Jogo } from '@/types'
-import { formatBRL } from '@/lib/utils'
+import { formatBRL, txidDoCodigo, valorLote } from '@/lib/utils'
 
 interface QRCodePIXProps {
   jogo: Jogo
+  /** Participantes distintos do lote (cada um paga 1 cota). Padrão: 1 */
+  participantes?: number
   onClose?: () => void
 }
 
-export function QRCodePIX({ jogo, onClose }: QRCodePIXProps) {
+export function QRCodePIX({ jogo, participantes = 1, onClose }: QRCodePIXProps) {
   const { toast } = useToast()
   const [qrDataUrl, setQrDataUrl] = useState('')
   const [pixPayload, setPixPayload] = useState('')
@@ -23,6 +25,7 @@ export function QRCodePIX({ jogo, onClose }: QRCodePIXProps) {
   const [loading, setLoading] = useState(true)
 
   const bolao = jogo.bolao
+  const valor = bolao ? valorLote(bolao.valor_cota, participantes) : 0
 
   useEffect(() => {
     async function generate() {
@@ -32,9 +35,9 @@ export function QRCodePIX({ jogo, onClose }: QRCodePIXProps) {
       if (!chavePix || !bolao) { setLoading(false); return }
 
       // Usa o código de autenticação como identificador do pagamento
-      const authClean = (jogo.codigo_autenticacao || '').replace(/-/g, '').toUpperCase()
-      const txid      = authClean.slice(0, 25)   // max 25 chars alfanuméricos
-      const descricao = `Auth:${authClean.slice(0, 16)}`  // visível no app do banco
+      // txid aparece no comprovante do banco → o robô do WhatsApp usa para achar o lote
+      const txid      = txidDoCodigo(jogo.codigo_autenticacao)
+      const descricao = `Auth:${txid.slice(0, 16)}`  // visível no app do banco
 
       const pix = new Pix(
         chavePix.chave,
@@ -42,7 +45,7 @@ export function QRCodePIX({ jogo, onClose }: QRCodePIXProps) {
         chavePix.nome,
         chavePix.cidade,
         txid,
-        bolao.valor_cota
+        valor
       )
 
       const payload = pix.getPayload()
@@ -57,7 +60,7 @@ export function QRCodePIX({ jogo, onClose }: QRCodePIXProps) {
       setLoading(false)
     }
     generate()
-  }, [jogo, bolao])
+  }, [jogo, bolao, valor])
 
   async function copyPix() {
     await navigator.clipboard.writeText(pixPayload)
@@ -109,7 +112,10 @@ export function QRCodePIX({ jogo, onClose }: QRCodePIXProps) {
         <div className="flex-1 space-y-3 w-full">
           <div className="bg-gray-50 rounded-lg p-3">
             <p className="text-xs text-gray-500 font-medium">Valor a pagar</p>
-            <p className="text-2xl font-bold text-green-700">{formatBRL(bolao.valor_cota)}</p>
+            <p className="text-2xl font-bold text-green-700">{formatBRL(valor)}</p>
+            {participantes > 1 && (
+              <p className="text-xs text-gray-500">{participantes} participantes × {formatBRL(bolao.valor_cota)}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-sm">
@@ -147,9 +153,26 @@ export function QRCodePIX({ jogo, onClose }: QRCodePIXProps) {
         </div>
       </div>
 
-      <p className="text-xs text-center text-gray-400 mt-4">
-        Após o pagamento, o administrador confirmará sua participação.
-      </p>
+      {jogo.telefone ? (
+        <div className="mt-4 flex items-start gap-2 rounded-lg bg-green-50 border border-green-200 p-3 text-sm text-green-800">
+          <MessageCircle className="h-4 w-4 mt-0.5 shrink-0" />
+          <p>
+            Nosso robô vai te chamar no WhatsApp <strong>{formatarTelefone(jogo.telefone)}</strong>.
+            Depois de pagar, <strong>envie o comprovante (print ou PDF) por lá</strong> e o pagamento é confirmado automaticamente.
+          </p>
+        </div>
+      ) : (
+        <p className="text-xs text-center text-gray-400 mt-4">
+          Após o pagamento, o administrador confirmará sua participação.
+        </p>
+      )}
     </div>
   )
+}
+
+function formatarTelefone(t: string): string {
+  const d = t.replace(/\D/g, '').replace(/^55/, '')
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  return t
 }

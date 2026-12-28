@@ -1,7 +1,7 @@
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   makeCacheableSignalKeyStore,
 } from '@whiskeysockets/baileys'
 import { Boom } from '@hapi/boom'
@@ -39,6 +39,7 @@ function wa(): WASingleton {
 }
 
 export function getQrDataUrl() { return wa().qrDataUrl }
+export function getSock() { return wa().isReady ? wa().sock : null }
 export function getWaStatus()  { return { conectado: wa().isReady } }
 
 export async function iniciarWhatsApp() {
@@ -64,7 +65,7 @@ export async function iniciarWhatsApp() {
   // Fallback para versão fixa caso a busca online falhe
   let version: [number, number, number] = [2, 3000, 1015901307]
   try {
-    const res = await fetchLatestBaileysVersion()
+    const res = await fetchLatestWaWebVersion()
     version = res.version
   } catch {
     console.warn('[WA] Não foi possível buscar versão do Baileys. Usando versão padrão.')
@@ -136,13 +137,20 @@ export async function iniciarWhatsApp() {
   })
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  sock.ev.on('messages.upsert', ({ messages }: { messages: any[] }) => {
+  sock.ev.on('messages.upsert', ({ messages, type }: { messages: any[]; type: string }) => {
     for (const msg of messages) {
       if (!msg.key.fromMe && msg.message) {
         const jid  = msg.key.remoteJid as string
         const nome = msg.pushName || 'Desconhecido'
         const tipo = jid.endsWith('@g.us') ? 'GRUPO' : 'CONTATO'
         console.log(`[WA] 📨 [${tipo}] ${nome} — JID: ${jid}`)
+
+        // Robô de pagamento: só mensagens novas (não histórico sincronizado)
+        if (type === 'notify') {
+          import('./roboPagamento')
+            .then(m => m.processarMensagemRecebida(msg))
+            .catch(e => console.error('[ROBO] Erro ao processar mensagem:', (e as Error).message))
+        }
       }
     }
   })
@@ -183,5 +191,24 @@ export async function enviarImagemBuffer(jid: string, buffer: Buffer, caption = 
     console.log(`[WA] 🖼️  Imagem → ${jid}`)
   } catch (err) {
     console.error('[WA] ❌ Erro ao enviar imagem:', (err as Error).message)
+  }
+}
+
+/**
+ * Descobre o JID do WhatsApp de um telefone (ex.: 5511999999999).
+ * Resolve a questão do 9º dígito. Retorna null se o número não tem WhatsApp.
+ */
+export async function resolverJid(telefone: string): Promise<string | null> {
+  const digits = (telefone || '').replace(/\D/g, '')
+  if (!digits) return null
+  const s = wa()
+  if (!s.sock || !s.isReady) return `${digits}@s.whatsapp.net` // sem conexão: melhor palpite
+  try {
+    const r = await s.sock.onWhatsApp(digits)
+    const achado = r?.find(x => x.exists)
+    return achado ? achado.jid : null
+  } catch (e) {
+    console.warn('[WA] onWhatsApp falhou:', (e as Error).message)
+    return `${digits}@s.whatsapp.net`
   }
 }

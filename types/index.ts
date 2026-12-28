@@ -29,6 +29,7 @@ export interface Jogo {
   quantidade: number
   modalidade: string
   chave_pix?: string
+  telefone?: string | null    // WhatsApp de quem registrou o lote (robô de pagamento)
   codigo_autenticacao: string // uuid adicionado via ALTER TABLE
   status_pagamento: 'pendente' | 'pago'
   data: string                // campo original da tabela
