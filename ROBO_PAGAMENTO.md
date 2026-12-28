@@ -314,6 +314,14 @@ messages.upsert → processarComprovante()
 
 ### 6.2 Jogos mensais
 
+> **Requisitos confirmados pelo usuário (2026-12-28):**
+> - Grupos como **FAMILIA**, **MEU** e **MILIONARIOS TI** têm **várias pessoas por aposta** — o custo é rateado.
+> - A cobrança deve seguir a **regra de rateio de cada grupo** (valor por participante = parte dele no rateio).
+> - A cobrança é **INDIVIDUAL, no privado de cada participante** — **não** no grupo do WhatsApp.
+>   O resumo/resultado no grupo pode continuar, mas QR/PIX de cobrança vai só no privado.
+> - Cada participante precisa de **telefone cadastrado** e de **txid próprio** por ciclo.
+> - Em aberto: regra de rateio por grupo (igual entre todos? por cotas/pesos? prêmio abate de todos?).
+
 ```
 Cadastro (admin): participantes_mensal com nome + telefone por grupo
       ▼

@@ -309,15 +309,26 @@ function JogosPageContent() {
         data: new Date().toISOString(),
       }))
 
-      const { data: inserted, error } = await supabase
+      let { data: inserted, error } = await supabase
         .from('jogos')
         .insert(registros)
         .select('id')
 
+      // Banco ainda sem a coluna telefone (MIGRATION_PAGAMENTO.sql não rodada):
+      // salva sem telefone para não travar o cadastro; o robô fica desligado.
+      let roboAtivo = true
+      if (error && /telefone/i.test(error.message)) {
+        console.warn('[jogos] coluna telefone ausente — rode MIGRATION_PAGAMENTO.sql')
+        roboAtivo = false
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const semTelefone = registros.map(({ telefone, ...r }) => r)
+        ;({ data: inserted, error } = await supabase.from('jogos').insert(semTelefone).select('id'))
+      }
+
       if (error) throw error
 
       // Robô de pagamento: cria a cobrança e chama o participante no WhatsApp
-      try {
+      if (roboAtivo) try {
         const r = await fetch('/api/cobrancas', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
