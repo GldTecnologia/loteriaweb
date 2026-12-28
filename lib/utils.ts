@@ -10,7 +10,13 @@ export function formatBRL(value: number): string {
 }
 
 export function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('pt-BR')
+  if (!dateStr) return ''
+  // Data pura do banco ("2027-01-01"): formata direto, sem fuso.
+  // new Date("2027-01-01") é meia-noite UTC → no Brasil (UTC-3) virava 31/12.
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr)
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`
+  // Timestamp com hora: sempre no horário de Brasília (igual no navegador e no servidor)
+  return new Date(dateStr).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
 }
 
 export function pad2(n: number): string {
