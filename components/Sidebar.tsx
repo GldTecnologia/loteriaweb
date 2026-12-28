@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard, Ticket, ListChecks,
-  MessageSquare, FileText, Settings, LogOut, Menu, X, Layers, CalendarDays, Clock
+  MessageSquare, FileText, Settings, LogOut, Menu, X, Layers, CalendarDays, Clock, Users
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -16,6 +16,7 @@ const NAV_BASE = [
   { href: '/boloes',        label: 'Bolões',           icon: Layers,          adminOnly: true  },
   { href: '/jogos-mensal', label: 'Ag. Conferência',  icon: CalendarDays,    adminOnly: true  },
   { href: '/agendador',    label: 'Agendador',        icon: Clock,           adminOnly: true  },
+  { href: '/participantes',label: 'Participantes',    icon: Users,           adminOnly: true  },
   { href: '/jogos',        label: 'Incluir Jogos',    icon: Ticket,          adminOnly: false },
   { href: '/conferencia',  label: 'Conferência',      icon: ListChecks,      adminOnly: false },
   { href: '/relatorios',   label: 'Relatórios',       icon: FileText,        adminOnly: false },

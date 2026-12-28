@@ -443,3 +443,16 @@ causam **segfault** ao renderizar PDF. Ao atualizar `pdfjs-dist`, alinhar as dua
 
 Ainda falta: tela de revisão/controle de pagamentos, fluxo do mensal (seções 6.2 e 9 Fase 4),
 lembretes de cobrança.
+
+## 11. Mensal — participantes e cobrança individual (implementado)
+
+- `MIGRATION_MENSAL.sql`: tabela `participantes_grupo` (nome_grupo, nome, telefone, **cotas**, ativo) e colunas
+  `nome_grupo, modalidade, participante_id, ciclo_inicio, ciclo_fim` em `cobrancas` (único por pessoa+ciclo).
+- Tela **Participantes** (admin): cadastro por grupo + Controle de Pagamento por ciclo (reenviar, marcar pago,
+  voltar a pendente, cancelar) + "Enviar cobrança agora" (avulsa/teste).
+- Renovação (`lib/confAutomatico.ts`): se o grupo tem participantes cadastrados, o rateio passa a ser
+  `valor a pagar ÷ soma das cotas`; o grupo continua recebendo o resumo e **cada pessoa recebe no privado**
+  a mesma imagem de renovação com o PIX dela (valor × cotas, txid próprio) + pedido do comprovante
+  (`lib/cobrancaMensal.ts`). Sem cadastro, nada muda (regra antiga, só no grupo).
+- Robô: comprovante casa pelo txid individual. Se a pessoa pagou pelo QR do grupo (sem txid), aprova quando o
+  remetente tem **uma única** cobrança mensal pendente com aquele valor e o comprovante tem E2E; senão vai para revisão.

@@ -14,6 +14,9 @@ import { txidDoCodigo, valorLote, formatBRL } from './utils'
 
 interface Cobranca {
   id: string
+  origem: 'bolao' | 'mensal'
+  nome_grupo?: string | null
+  modalidade?: string | null
   codigo_autenticacao: string | null
   bolao_id: number | null
   participante: string
@@ -207,7 +210,11 @@ export async function processarMensagemRecebida(msg: WAMessage) {
   // ── Validações (ROBO_PAGAMENTO.md §4.2)
   const problemas: string[] = []
   if (!dados.ehPix) problemas.push('não parece um comprovante PIX')
-  if (!match) problemas.push('código do pagamento não encontrado no comprovante')
+  // Mensal pago pelo QR do GRUPO (sem txid individual): aceita se o remetente tem
+  // exatamente UMA cobrança mensal pendente com esse valor e o comprovante tem E2E.
+  const mensalPorTelefone = !match && cobranca.origem === 'mensal' && !!dados.e2e && dados.valor != null &&
+    doRemetente.filter(c => c.origem === 'mensal' && Math.abs(Number(c.valor) - dados.valor!) < 0.01).length === 1
+  if (!match && !mensalPorTelefone) problemas.push('código do pagamento não encontrado no comprovante')
   if (dados.valor == null) problemas.push('não consegui ler o valor')
   else if (Math.abs(dados.valor - Number(cobranca.valor)) >= 0.01)
     problemas.push(`valor lido ${formatBRL(dados.valor)}, esperado ${formatBRL(Number(cobranca.valor))}`)
@@ -229,12 +236,19 @@ export async function processarMensagemRecebida(msg: WAMessage) {
       problemas.push('esse comprovante já foi usado em outro pagamento')
     } else {
       await darBaixa(cobranca)
-      await enviarMensagem(jid, [
-        `✅ *Pagamento confirmado!*`,
-        ``,
-        `${formatBRL(Number(cobranca.valor))} recebido — ${cobranca.participante}.`,
-        `Seus jogos estão garantidos. Boa sorte! 🍀`,
-      ].join('\n'))
+      await enviarMensagem(jid, cobranca.origem === 'mensal'
+        ? [
+            `✅ *Pagamento confirmado!*`,
+            ``,
+            `${formatBRL(Number(cobranca.valor))} recebido — ${cobranca.participante}.`,
+            `Bolão ${cobranca.modalidade ?? ''} · ${cobranca.nome_grupo ?? ''} renovado. Boa sorte! 🍀`,
+          ].join('\n')
+        : [
+            `✅ *Pagamento confirmado!*`,
+            ``,
+            `${formatBRL(Number(cobranca.valor))} recebido — ${cobranca.participante}.`,
+            `Seus jogos estão garantidos. Boa sorte! 🍀`,
+          ].join('\n'))
       console.log(`[ROBO] ✅ Baixa automática — cobrança ${cobranca.id} (${cobranca.participante})`)
       return
     }

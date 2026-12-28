@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { Pix } from './pix'
 import { enviarMensagem, enviarImagemBuffer } from './whatsapp'
 import { gerarImagemResultado, gerarImagemRenovacao } from './gerarImagem'
+import { totalCotas, criarCobrancasMensal } from './cobrancaMensal'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -652,7 +653,10 @@ export async function processarConferencia(opts: { dataReferencia?: Date } = {})
       if (proxConcurso === concursoFim) {
         const valorJogo   = Number(cfg.valor_aposta || 0)
         const teimosinha  = Number(cfg.qtd_teimosinha || 0)
-        const partic      = obterQuantidadeParticipantes(grupo)
+        // Participantes cadastrados (tela Participantes): rateio pela soma das cotas.
+        // Sem cadastro: mantém a regra antiga (grupo_bolao.participantes).
+        const cotasCadastradas = await totalCotas(cfg.nome_grupo).catch(() => 0)
+        const partic      = cotasCadastradas > 0 ? cotasCadastradas : obterQuantidadeParticipantes(grupo)
         const valorRenov  = ativas.length * valorJogo * teimosinha
         const valorPagar  = valorRenov - acumuladoAtualizado
         const valorRateio = valorPagar / partic
@@ -699,6 +703,18 @@ export async function processarConferencia(opts: { dataReferencia?: Date } = {})
         if (temCobranca && pixPayload) {
           await enviarWA(waJID, '📋 *PIX Copia e Cola* — copie o código abaixo:')
           await enviarWA(waJID, pixPayload)
+        }
+
+        // Cobrança INDIVIDUAL no privado de cada participante cadastrado
+        if (temCobranca && cotasCadastradas > 0) {
+          await enviarWA(waJID, '📲 Cada participante também recebeu a cobrança individual no privado. Após pagar, *encaminhe o comprovante na conversa privada* para a baixa automática ✅')
+          try {
+            await criarCobrancasMensal({
+              modalidade: cfg.modalidade, nomeGrupo: cfg.nome_grupo,
+              valorRenov, acumulado: acumuladoAtualizado, valorPagar, valorPorCota: valorRateio,
+              cicloInicio: concursoFim + 1, cicloFim: concursoFim + teimosinha,
+            })
+          } catch (e) { console.error('[MENSAL] Erro na cobrança individual:', (e as Error).message) }
         }
 
         await supabase.from('jogos_mensal').update({
