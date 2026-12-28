@@ -74,9 +74,9 @@ function getWeekdaySP(date = new Date()): number {
     new Date(date.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })).getDay()
 }
 
-function isHojeSorteio(dias: unknown): boolean {
+function isHojeSorteio(dias: unknown, ref: Date = new Date()): boolean {
   if (!dias) return false
-  const hoje = getWeekdaySP()
+  const hoje = getWeekdaySP(ref)
   const MAP: Record<string, number> = { DOM: 0, SEG: 1, TER: 2, QUA: 3, QUI: 4, SEX: 5, SAB: 6 }
   return String(dias).split(/[,;|\/ ]+/).filter(Boolean).some(t => {
     const n = parseInt(t, 10)
@@ -271,6 +271,16 @@ async function buscarResultado(modalidade: string, concurso: number, tentativas 
   return null
 }
 
+/**
+ * Conferência OFICIAL: a Caixa publica as dezenas antes do rateio.
+ * Só confere (e só exclui o especial) quando alguma faixa já tem ganhadores com valor.
+ */
+function rateioPublicado(res: Resultado): boolean {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return Array.isArray(res.premios) && res.premios.some((f: any) =>
+    Number(f?.numeroDeGanhadores || 0) > 0 && toNum(f?.valorPremio) > 0)
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function faixaPorAcertos(modalidade: string, premios: any[], acertos: number) {
   if (!Array.isArray(premios)) return null
@@ -377,15 +387,46 @@ async function deletarEspeciais(modalidade: string, nome_grupo: string) {
   } catch (e) { console.error('Erro deletarEspeciais:', e) }
 }
 
-export async function processarConferencia() {
+export type SituacaoConferencia =
+  | 'conferido' | 'sem_resultado' | 'aguardando_rateio' | 'nao_e_dia' | 'feriado' | 'ignorado' | 'erro'
+
+export interface ItemResumo {
+  modalidade: string
+  grupo: string
+  concurso: number | null
+  situacao: SituacaoConferencia
+  detalhe?: string
+}
+
+declare global {
+  var _conf: { rodando: boolean; especiaisFeitos: Set<string> } | undefined
+}
+function confState() {
+  if (!global._conf) global._conf = { rodando: false, especiaisFeitos: new Set() }
+  return global._conf
+}
+
+/** Ponto único de execução (agendador interno e /api/executar): nunca roda duas ao mesmo tempo. */
+export async function executarConferencia(opts: { dataReferencia?: Date } = {}):
+  Promise<{ executou: boolean; resumo: ItemResumo[] }> {
+  const st = confState()
+  if (st.rodando) { console.log('⏳ Conferência já em andamento — ignorando chamada.'); return { executou: false, resumo: [] } }
+  st.rodando = true
+  try { return { executou: true, resumo: await processarConferencia(opts) } }
+  finally { st.rodando = false }
+}
+
+export async function processarConferencia(opts: { dataReferencia?: Date } = {}): Promise<ItemResumo[]> {
   console.log('🚀 Iniciando conferência...')
+  const ref = opts.dataReferencia ?? new Date()
+  const resumo: ItemResumo[] = []
 
   const { data: grupos, error: errGrupos } = await supabase.from('grupo_bolao').select('*')
   const { data: linhas, error: errLinhas  } = await supabase.from('jogos_mensal').select('*')
 
-  if (errGrupos) { console.error('Erro ao buscar grupo_bolao:', errGrupos); return }
-  if (errLinhas) { console.error('Erro ao buscar jogos_mensal:', errLinhas); return }
-  if (!grupos?.length || !linhas?.length) { console.warn('Sem grupos/linhas.'); return }
+  if (errGrupos) { console.error('Erro ao buscar grupo_bolao:', errGrupos); return resumo }
+  if (errLinhas) { console.error('Erro ao buscar jogos_mensal:', errLinhas); return resumo }
+  if (!grupos?.length || !linhas?.length) { console.warn('Sem grupos/linhas.'); return resumo }
 
   // Normaliza modalidade de todas as linhas antes de processar (corrige mojibake do banco)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -404,6 +445,8 @@ export async function processarConferencia() {
 
   for (const [, cfg] of chaves) {
     console.log(`\n===== ${cfg.modalidade} — ${cfg.nome_grupo} =====`)
+    const item = (situacao: SituacaoConferencia, concurso: number | null = null, detalhe?: string) =>
+      resumo.push({ modalidade: cfg.modalidade, grupo: cfg.nome_grupo, concurso, situacao, detalhe })
     try {
       const normalizar = (s: string) =>
         String(s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -413,14 +456,14 @@ export async function processarConferencia() {
       if (!grupo) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         console.warn(`Grupo não encontrado: "${cfg.nome_grupo}". Disponíveis: ${grupos.map((g: any) => g.grupo).join(', ')}`)
-        continue
+        item('ignorado', null, 'grupo não encontrado em grupo_bolao'); continue
       }
 
       const waJID = String(grupo.whatsapp_jid || grupo.id_telegram || WA_JID || '').trim()
       console.log(`  → grupo_bolao encontrado | whatsapp_jid="${grupo.whatsapp_jid}" | waJID="${waJID}"`)
       if (!waJID) {
         console.warn(`  ✗ Grupo "${cfg.nome_grupo}" sem JID — configure whatsapp_jid em grupo_bolao ou WA_JID no .env`)
-        continue
+        item('ignorado', null, 'grupo sem JID do WhatsApp'); continue
       }
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -429,7 +472,7 @@ export async function processarConferencia() {
         a.nome_grupo === cfg.nome_grupo &&
         String(a.status || '').toUpperCase() === 'A'
       )
-      if (!ativas.length) { console.warn('Sem apostas ativas. Pulando.'); continue }
+      if (!ativas.length) { console.warn('Sem apostas ativas. Pulando.'); item('ignorado', null, 'sem apostas ativas'); continue }
 
       const status   = String(cfg.status || '').toUpperCase()
       const especial = String(cfg.especial || '').toUpperCase() === 'S'
@@ -437,14 +480,21 @@ export async function processarConferencia() {
 
       // ── ESPECIAL ──────────────────────────────────────────────────────
       if (especial) {
-        if (status !== 'A') { console.log('Especial ignorado: status != A.'); continue }
+        if (status !== 'A') { console.log('Especial ignorado: status != A.'); item('ignorado', null, 'especial inativo'); continue }
 
         const concurso = cfg.concurso_inicio || (cfg.concurso_ultimo ? cfg.concurso_ultimo + 1 : null)
-        if (!concurso) { console.warn('Especial: concurso não parametrizado.'); continue }
+        if (!concurso) { console.warn('Especial: concurso não parametrizado.'); item('ignorado', null, 'especial sem concurso'); continue }
+
+        const chaveEsp = `${cfg.modalidade}|${cfg.nome_grupo}|${concurso}`
+        if (confState().especiaisFeitos.has(chaveEsp)) { item('conferido', concurso, 'especial já conferido'); continue }
 
         console.log(`  → buscando resultado: ${cfg.modalidade} concurso ${concurso}`)
         const res = await buscarResultado(cfg.modalidade, concurso)
-        if (!res) { console.warn(`  ✗ Especial: resultado do concurso ${concurso} não disponível na API ainda.`); continue }
+        if (!res) { console.warn(`  ✗ Especial: resultado do concurso ${concurso} não disponível na API ainda.`); item('sem_resultado', concurso); continue }
+        if (!rateioPublicado(res)) {
+          console.warn(`  ⏳ Especial: concurso ${concurso} com dezenas, mas rateio ainda não publicado — aguardando conferência oficial.`)
+          item('aguardando_rateio', concurso); continue
+        }
 
         let total = 0
         const premiosPorAposta: { seq: number; valor: number }[] = []
@@ -503,33 +553,39 @@ export async function processarConferencia() {
           )
         }
 
+        confState().especiaisFeitos.add(chaveEsp) // não reenvia mesmo se a exclusão falhar
         await deletarEspeciais(cfg.modalidade, cfg.nome_grupo)
+        item('conferido', concurso, 'especial conferido e excluído')
         continue
       }
 
       // ── NORMAL ────────────────────────────────────────────────────────
       if (status !== 'A') {
         console.log(`  ✗ Normal ignorado: cfg.status="${cfg.status}" após toUpperCase="${status}" — esperado "A"`)
-        continue
+        item('ignorado', null, 'inativo'); continue
       }
 
       const diasCfg = cfg.dias_sorteio ?? cfg.dias_sorteios ?? ''
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const ativasHoje = ativas.filter((a: any) =>
-        isHojeSorteio(a.dias_sorteio ?? a.dias_sorteios ?? diasCfg)
+        isHojeSorteio(a.dias_sorteio ?? a.dias_sorteios ?? diasCfg, ref)
       )
-      if (!ativasHoje.length) { console.log('Sem apostas com dias_sorteio válidos para hoje.'); continue }
+      if (!ativasHoje.length) { console.log('Sem apostas com dias_sorteio válidos para hoje.'); item('nao_e_dia'); continue }
 
-      if (isHojeFeriado()) {
+      if (isHojeFeriado(ref)) {
         console.log(`⛔ Feriado nacional — conferência ignorada para "${cfg.nome_grupo}".`)
-        continue
+        item('feriado'); continue
       }
 
       const proxConcurso = cfg.concurso_ultimo ? cfg.concurso_ultimo + 1 : cfg.concurso_inicio
-      if (!proxConcurso) { console.warn('concurso_ultimo/concurso_inicio indefinidos.'); continue }
+      if (!proxConcurso) { console.warn('concurso_ultimo/concurso_inicio indefinidos.'); item('ignorado', null, 'concurso indefinido'); continue }
 
       const res = await buscarResultado(cfg.modalidade, proxConcurso)
-      if (!res) { console.warn('Resultado não disponível.'); continue }
+      if (!res) { console.warn('Resultado não disponível.'); item('sem_resultado', proxConcurso); continue }
+      if (!rateioPublicado(res)) {
+        console.warn(`⏳ Concurso ${proxConcurso}: dezenas publicadas, rateio ainda não — aguardando conferência oficial.`)
+        item('aguardando_rateio', proxConcurso); continue
+      }
 
       let total = 0
       const premiosPorAposta: { seq: number; valor: number }[] = []
@@ -655,8 +711,13 @@ export async function processarConferencia() {
         await supabase.from('jogos_mensal').update({ concurso_ultimo: proxConcurso })
           .eq('modalidade', cfg.modalidade).eq('nome_grupo', cfg.nome_grupo)
       }
-    } catch (err) { console.error(`💥 Erro no grupo ${cfg.nome_grupo}:`, err) }
+      item('conferido', proxConcurso)
+    } catch (err) {
+      console.error(`💥 Erro no grupo ${cfg.nome_grupo}:`, err)
+      item('erro', null, (err as Error).message)
+    }
   }
 
   console.log('✅ Conferência finalizada.')
+  return resumo
 }
