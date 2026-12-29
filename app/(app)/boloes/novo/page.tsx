@@ -31,6 +31,7 @@ export default function NovoBolaoPage() {
     concurso: '',
     data_sorteio: '',
     hora_sorteio: '',
+    apostas_ate: '',
     valor_premio_inicial: '',
     valor_cota: '',
     descricao: '',
@@ -108,6 +109,8 @@ export default function NovoBolaoPage() {
         qtd_jogos: Number(form.qtd_jogos),
         qtd_numeros: Number(form.qtd_numeros),
         hora_sorteio: form.hora_sorteio || null,
+        // datetime-local (horário de Brasília) → timestamptz; vazio = 1h antes do sorteio
+        ...(form.apostas_ate ? { apostas_ate: new Date(`${form.apostas_ate}:00-03:00`).toISOString() } : {}),
         descricao: form.descricao.trim() || null,
         status: 'aberto',
         created_by: user?.id || null,
@@ -243,6 +246,20 @@ export default function NovoBolaoPage() {
                 />
                 <p className="text-xs text-gray-400">Opcional — ex: 20:00</p>
               </div>
+            </div>
+
+            {/* Prazo das apostas */}
+            <div className="space-y-1.5">
+              <Label>Apostas até</Label>
+              <Input
+                type="datetime-local"
+                value={form.apostas_ate}
+                onChange={e => set('apostas_ate', e.target.value)}
+              />
+              <p className="text-xs text-gray-400">
+                Até quando os participantes podem entrar pelo WhatsApp e registrar jogos (horário de Brasília).
+                Vazio = 1 hora antes do sorteio.
+              </p>
             </div>
 
             {/* Valores */}

@@ -40,6 +40,7 @@ export function Sidebar() {
   async function handleLogout() {
     const supabase = createClient()
     await supabase.auth.signOut()
+    await fetch('/api/acesso/sair', { method: 'POST' }).catch(() => {})
     sessionStorage.clear()
     router.push('/login')
   }

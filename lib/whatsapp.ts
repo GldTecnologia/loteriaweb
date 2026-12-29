@@ -183,6 +183,19 @@ export async function enviarMensagem(jid: string, texto: string) {
   }
 }
 
+/** Envia texto e diz se deu certo (para fluxos que precisam saber, ex.: código de acesso). */
+export async function enviarMensagemConfirmada(jid: string, texto: string): Promise<boolean> {
+  const s = wa()
+  if (!s.sock || !s.isReady) return false
+  try {
+    await s.sock.sendMessage(jid, { text: texto })
+    return true
+  } catch (err) {
+    console.error('[WA] ❌ Erro ao enviar:', (err as Error).message)
+    return false
+  }
+}
+
 export async function enviarImagemBuffer(jid: string, buffer: Buffer, caption = '') {
   const s = wa()
   if (!s.sock || !s.isReady) { console.error('[WA] ❌ Não conectado.'); return }

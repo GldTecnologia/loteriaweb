@@ -63,3 +63,24 @@ export function normalizarTelefone(raw: string): string | null {
   if (ddd < 11 || ddd > 99) return null
   return d
 }
+
+// ─── Prazo de apostas ─────────────────────────────────────────────────────────
+// apostas_ate do bolão; vazio = 1 hora antes do sorteio (hora_sorteio, ou 20:00 se não houver).
+export function prazoApostas(b: { apostas_ate?: string | null; data_sorteio?: string | null; hora_sorteio?: string | null }): Date | null {
+  if (b.apostas_ate) return new Date(b.apostas_ate)
+  if (!b.data_sorteio) return null
+  const hora = (b.hora_sorteio || '20:00').slice(0, 5)
+  const sorteio = new Date(`${b.data_sorteio.slice(0, 10)}T${hora}:00-03:00`)
+  if (isNaN(sorteio.getTime())) return null
+  return new Date(sorteio.getTime() - 60 * 60 * 1000)
+}
+
+export function apostasAbertas(b: { status?: string; apostas_ate?: string | null; data_sorteio?: string | null; hora_sorteio?: string | null }, agora = new Date()): boolean {
+  if (b.status && b.status !== 'aberto') return false
+  const p = prazoApostas(b)
+  return !p || agora < p
+}
+
+export function formatarPrazo(d: Date): string {
+  return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às')
+}

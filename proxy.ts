@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { lerAcesso, COOKIE_ACESSO } from './lib/acessoSessao'
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -32,9 +33,9 @@ export async function proxy(request: NextRequest) {
 
   // Não autenticado e não está na página de login → redireciona para login
   if (!user && !isLoginPage) {
-    // Permite acesso com token de sessão (validado no client)
-    const tokenOk = request.cookies.get('token_acesso_ok')?.value === '1'
-    if (!tokenOk) {
+    // Participante (login por WhatsApp ou token): cookie ASSINADO pelo servidor
+    const acesso = await lerAcesso(request.cookies.get(COOKIE_ACESSO)?.value)
+    if (!acesso) {
       return NextResponse.redirect(new URL('/login', request.url))
     }
   }

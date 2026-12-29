@@ -1,25 +1,74 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
-import { QrCode, KeyRound, Mail, Lock, Eye, EyeOff } from 'lucide-react'
+import { KeyRound, Mail, Lock, Eye, EyeOff, MessageCircle, ArrowLeft } from 'lucide-react'
+import { normalizarTelefone } from '@/lib/utils'
 
-type Mode = 'login' | 'token'
+type Mode = 'whatsapp' | 'login' | 'token'
 
 export default function LoginPage() {
   const router = useRouter()
   const { toast } = useToast()
-  const [mode, setMode] = useState<Mode>('login')
+  const [mode, setMode] = useState<Mode>('whatsapp')
   const [loading, setLoading] = useState(false)
   const [showPass, setShowPass] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [token, setToken] = useState('')
+  const [telefone, setTelefone] = useState('')
+  const [codigo, setCodigo] = useState('')
+  const [codigoEnviadoPara, setCodigoEnviadoPara] = useState<string | null>(null)
+  const [reenviarEm, setReenviarEm] = useState(0)
+
+  useEffect(() => {
+    if (reenviarEm <= 0) return
+    const t = setTimeout(() => setReenviarEm(v => v - 1), 1000)
+    return () => clearTimeout(t)
+  }, [reenviarEm])
+
+  async function pedirCodigo(e?: React.FormEvent) {
+    e?.preventDefault()
+    if (!normalizarTelefone(telefone)) { toast('Informe o WhatsApp com DDD (ex: 62999999999)', 'error'); return }
+    setLoading(true)
+    try {
+      const r = await fetch('/api/acesso/solicitar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefone }),
+      })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.erro || 'Erro ao enviar o código')
+      setCodigoEnviadoPara(j.mascara)
+      setCodigo('')
+      setReenviarEm(60)
+      toast('Código enviado no seu WhatsApp', 'success')
+    } catch (err) {
+      toast((err as Error).message, 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function entrarComCodigo(e: React.FormEvent) {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      const r = await fetch('/api/acesso/verificar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefone, codigo }),
+      })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.erro || 'Código inválido')
+      router.push('/jogos')
+    } catch (err) {
+      toast((err as Error).message, 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   async function handleEmailLogin(e: React.FormEvent) {
     e.preventDefault()
@@ -40,22 +89,11 @@ export default function LoginPage() {
     e.preventDefault()
     setLoading(true)
     try {
-      const supabase = createClient()
-      const now = new Date().toISOString()
-      const { data, error } = await supabase
-        .from('tokens_acesso')
-        .select('*')
-        .eq('token', token.trim())
-        .eq('ativo', true)
-        .gt('expira_em', now)
-        .single()
-
-      if (error || !data) throw new Error('Token inválido ou expirado')
-
-      // Cookie acessível pelo proxy (server-side) para validar acesso por token
-      const maxAge = Math.floor((new Date(data.expira_em).getTime() - Date.now()) / 1000)
-      document.cookie = `token_acesso_ok=1; path=/; max-age=${maxAge}; SameSite=Lax`
-      document.cookie = `token_nome=${encodeURIComponent(data.nome)}; path=/; max-age=${maxAge}; SameSite=Lax`
+      const r = await fetch('/api/acesso/token', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token.trim() }),
+      })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.erro || 'Token inválido ou expirado')
       router.push('/dashboard')
     } catch (err: unknown) {
       toast((err as Error).message || 'Token inválido', 'error')
@@ -81,6 +119,17 @@ export default function LoginPage() {
           {/* Tabs */}
           <div className="flex gap-2 p-1 bg-gray-100 rounded-lg mb-6">
             <button
+              onClick={() => setMode('whatsapp')}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-all ${
+                mode === 'whatsapp'
+                  ? 'bg-white text-green-700 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <MessageCircle className="h-4 w-4" />
+              WhatsApp
+            </button>
+            <button
               onClick={() => setMode('login')}
               className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-all ${
                 mode === 'login'
@@ -104,7 +153,64 @@ export default function LoginPage() {
             </button>
           </div>
 
-          {mode === 'login' ? (
+          {mode === 'whatsapp' ? (
+            !codigoEnviadoPara ? (
+              <form onSubmit={pedirCodigo} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="tel">Seu WhatsApp</Label>
+                  <div className="relative">
+                    <MessageCircle className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                      id="tel" type="tel" inputMode="tel" autoComplete="tel"
+                      placeholder="DDD + número (ex: 62999999999)"
+                      className={`pl-9 ${telefone.trim() ? (normalizarTelefone(telefone) ? 'border-green-500' : 'border-red-400') : ''}`}
+                      value={telefone}
+                      onChange={e => setTelefone(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-gray-500">
+                  Vamos enviar um código de 6 números no seu WhatsApp. O acesso vale até o fim do horário de apostas do bolão.
+                </p>
+                <Button type="submit" className="w-full bg-green-600 hover:bg-green-700" loading={loading} size="lg">
+                  Receber código no WhatsApp
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={entrarComCodigo} className="space-y-4">
+                <button type="button" onClick={() => setCodigoEnviadoPara(null)} className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700">
+                  <ArrowLeft className="h-4 w-4" /> Trocar número
+                </button>
+                <p className="text-sm text-gray-600">
+                  Enviamos o código para <b>{codigoEnviadoPara}</b>. Ele vale por 10 minutos.
+                </p>
+                <div className="space-y-1.5">
+                  <Label htmlFor="codigo">Código</Label>
+                  <Input
+                    id="codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+                    placeholder="000000"
+                    className="text-center text-2xl tracking-[0.5em] font-mono"
+                    value={codigo}
+                    onChange={e => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    autoFocus
+                    required
+                  />
+                </div>
+                <Button type="submit" className="w-full bg-green-600 hover:bg-green-700" loading={loading} size="lg" disabled={codigo.length !== 6}>
+                  Entrar
+                </Button>
+                <button
+                  type="button"
+                  disabled={reenviarEm > 0 || loading}
+                  onClick={() => pedirCodigo()}
+                  className="w-full text-sm text-blue-700 disabled:text-gray-400"
+                >
+                  {reenviarEm > 0 ? `Reenviar código em ${reenviarEm}s` : 'Reenviar código'}
+                </button>
+              </form>
+            )
+          ) : mode === 'login' ? (
             <form onSubmit={handleEmailLogin} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="email">E-mail</Label>

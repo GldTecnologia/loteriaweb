@@ -12,6 +12,7 @@ export interface Bolao {
   qtd_jogos: number           // máx de jogos por participante
   qtd_numeros: number         // números por jogo (fixo)
   hora_sorteio?: string | null // horário do sorteio ex: "20:00"
+  apostas_ate?: string | null  // prazo de apostas (vazio = 1h antes do sorteio)
   status: StatusBolao
   descricao?: string
   created_by?: string

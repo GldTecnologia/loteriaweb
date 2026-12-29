@@ -10,10 +10,10 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { NumberPicker } from '@/components/NumberPicker'
 import { useToast } from '@/components/ui/toast'
-import { Ticket, Trash2, Plus, CheckCircle, Shuffle, ShoppingCart, AlertCircle, Layers, QrCode, XCircle, Phone } from 'lucide-react'
+import { Ticket, Trash2, Plus, CheckCircle, Shuffle, ShoppingCart, AlertCircle, Layers, QrCode, XCircle, Phone, Lock, Clock } from 'lucide-react'
 import { FaClover } from 'react-icons/fa6'
 import { TermosModal } from '@/components/TermosModal'
-import { pad2, pad3, numerosToAposta, formatBRL, formatDate, normalizarTelefone } from '@/lib/utils'
+import { pad2, pad3, numerosToAposta, formatBRL, formatDate, normalizarTelefone, prazoApostas, apostasAbertas, formatarPrazo } from '@/lib/utils'
 import { MODALIDADE_CONFIG } from '@/types'
 import type { Bolao, Modalidade, JogoStaging } from '@/types'
 import type { ReactNode } from 'react'
@@ -41,6 +41,17 @@ function JogosPageContent() {
   const [participante, setParticipante] = useState('')
   const [chavePix, setChavePix] = useState('')
   const [telefone, setTelefone] = useState('')
+  // WhatsApp confirmado pelo login com código: vem preenchido e travado
+  const [telefoneConfirmado, setTelefoneConfirmado] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/acesso/me').then(r => r.json()).then(j => {
+      if (j.logado && j.telefone) {
+        setTelefone(String(j.telefone).replace(/^55/, ''))
+        setTelefoneConfirmado(true)
+      }
+    }).catch(() => {})
+  }, [])
   const [selecionados, setSelecionados] = useState<number[]>([])
   const [staging, setStaging] = useState<JogoStaging[]>([])
   const [nextSeq, setNextSeq] = useState('001')
@@ -158,7 +169,16 @@ function JogosPageContent() {
 
   const [verificando, setVerificando] = useState(false)
 
+  function prazoEncerrado(): boolean {
+    if (bolaoAtivo && !apostasAbertas(bolaoAtivo)) {
+      toast('As apostas deste bolão já estão encerradas.', 'error')
+      return true
+    }
+    return false
+  }
+
   async function adicionarAoStaging() {
+    if (prazoEncerrado()) return
     if (!bolaoAtivo) return
     if (!participante.trim()) { toast('Informe o participante', 'error'); return }
     const nomeValidado = validarNome(participante)
@@ -231,6 +251,7 @@ function JogosPageContent() {
   }
 
   async function confirmarTodos() {
+    if (prazoEncerrado()) return
     if (staging.length === 0) { toast('Nenhum jogo para confirmar', 'error'); return }
     if (!bolaoAtivo) return
     const telefoneNorm = normalizarTelefone(telefone)
@@ -450,6 +471,16 @@ function JogosPageContent() {
                 {formatDate(bolaoAtivo.data_sorteio)}{bolaoAtivo.hora_sorteio ? ` · ${bolaoAtivo.hora_sorteio}` : ''}
               </p>
             </div>
+            {prazoApostas(bolaoAtivo) && (<>
+              <div className="hidden sm:block h-6 w-px" style={{ background: 'rgba(255,255,255,0.2)' }} />
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.55)' }}>Apostas até</p>
+                <p className="text-white font-semibold text-xs sm:text-sm flex items-center gap-1">
+                  {apostasAbertas(bolaoAtivo) ? <Clock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                  {formatarPrazo(prazoApostas(bolaoAtivo)!)}{!apostasAbertas(bolaoAtivo) && ' · encerradas'}
+                </p>
+              </div>
+            </>)}
             <div className="hidden sm:block h-6 w-px" style={{ background: 'rgba(255,255,255,0.2)' }} />
             <div>
               <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.55)' }}>Prêmio Estimado</p>
@@ -556,6 +587,7 @@ function JogosPageContent() {
                     inputMode="numeric"
                     placeholder="DDD + número (ex: 11999999999)"
                     value={telefone}
+                    readOnly={telefoneConfirmado}
                     onChange={e => setTelefone(e.target.value.replace(/[^\d()+\s-]/g, ''))}
                     className={
                       telefone.trim()
@@ -572,7 +604,9 @@ function JogosPageContent() {
                   )}
                 </div>
                 <p className="text-xs text-gray-500">
-                  Nosso robô vai te chamar nesse número para receber o comprovante do PIX.
+                  {telefoneConfirmado
+                    ? '✅ Número confirmado pelo código do WhatsApp. O robô vai te chamar nele para receber o comprovante do PIX.'
+                    : 'Nosso robô vai te chamar nesse número para receber o comprovante do PIX.'}
                 </p>
               </div>
 
