@@ -39,9 +39,9 @@ export async function solicitarCodigo(tel: string, opts: { forcarNovo?: boolean 
     throw new ErroAcesso('Nenhum bolão aberto para apostas no momento.', 403)
   }
 
-  // Já tem código válido (não usado, no prazo, com tentativas)? Não gera outro: pede para digitar o mesmo.
+  // Já tem código dentro dos 10 minutos (mesmo que já usado para entrar)? Não gera outro: pede o mesmo.
   const { data: vigentes } = await db.from('codigos_acesso').select('id, created_at, expira_em, tentativas')
-    .eq('telefone', tel).is('usado_em', null).gt('expira_em', new Date().toISOString())
+    .eq('telefone', tel).gt('expira_em', new Date().toISOString())
     .order('created_at', { ascending: false }).limit(1)
   const vigente = vigentes?.[0]
   if (vigente && vigente.tentativas < CODIGO.maxTentativas) {
@@ -87,7 +87,7 @@ export async function solicitarCodigo(tel: string, opts: { forcarNovo?: boolean 
 export async function verificarCodigo(tel: string, codigo: string) {
   const db = createAdminClient()
   const { data: rows } = await db.from('codigos_acesso').select('*')
-    .eq('telefone', tel).is('usado_em', null).gt('expira_em', new Date().toISOString())
+    .eq('telefone', tel).gt('expira_em', new Date().toISOString())
     .order('created_at', { ascending: false }).limit(1)
   const c = rows?.[0]
   if (!c) throw new ErroAcesso('Código expirado. Peça um novo.')
