@@ -2,6 +2,9 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { lerAcesso, COOKIE_ACESSO } from './lib/acessoSessao'
 
+// Telas que exigem login por e-mail (participante do WhatsApp é redirecionado)
+const SO_EMAIL = ['/conferencia']
+
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
@@ -37,6 +40,10 @@ export async function proxy(request: NextRequest) {
     const acesso = await lerAcesso(request.cookies.get(COOKIE_ACESSO)?.value)
     if (!acesso) {
       return NextResponse.redirect(new URL('/login', request.url))
+    }
+    // Participante (WhatsApp) não acessa telas só de quem tem login por e-mail
+    if (SO_EMAIL.some(p => path === p || path.startsWith(p + '/'))) {
+      return NextResponse.redirect(new URL('/jogos', request.url))
     }
   }
 

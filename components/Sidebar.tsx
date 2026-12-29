@@ -12,14 +12,15 @@ import { createClient } from '@/lib/supabase/client'
 import { useState, useEffect } from 'react'
 import { isAdminEmail } from '@/lib/auth'
 
-const NAV_BASE = [
+// emailOnly: some para quem entrou pelo WhatsApp (participante sem login de e-mail)
+const NAV_BASE: { href: string; label: string; icon: typeof LayoutDashboard; adminOnly: boolean; emailOnly?: boolean }[] = [
   { href: '/dashboard',    label: 'Dashboard',       icon: LayoutDashboard, adminOnly: false },
   { href: '/boloes',        label: 'Bolões',           icon: Layers,          adminOnly: true  },
   { href: '/jogos-mensal', label: 'Ag. Conferência',  icon: CalendarDays,    adminOnly: true  },
   { href: '/agendador',    label: 'Agendador',        icon: Clock,           adminOnly: true  },
   { href: '/participantes',label: 'Participantes',    icon: Users,           adminOnly: true  },
   { href: '/jogos',        label: 'Incluir Jogos',    icon: Ticket,          adminOnly: false },
-  { href: '/conferencia',  label: 'Conferência',      icon: ListChecks,      adminOnly: false },
+  { href: '/conferencia',  label: 'Conferência',      icon: ListChecks,      adminOnly: false, emailOnly: true },
   { href: '/relatorios',   label: 'Relatórios',       icon: FileText,        adminOnly: false },
   { href: '/whatsapp',     label: 'WhatsApp',         icon: MessageSquare,   adminOnly: true  },
   { href: '/configuracoes',label: 'Configurações',    icon: Settings,        adminOnly: true  },
@@ -30,12 +31,16 @@ export function Sidebar() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [logadoEmail, setLogadoEmail] = useState(false)
 
   useEffect(() => {
-    createClient().auth.getUser().then(({ data }) => setIsAdmin(isAdminEmail(data.user?.email)))
+    createClient().auth.getUser().then(({ data }) => {
+      setIsAdmin(isAdminEmail(data.user?.email))
+      setLogadoEmail(!!data.user)
+    })
   }, [])
 
-  const navItems = NAV_BASE.filter(item => !item.adminOnly || isAdmin)
+  const navItems = NAV_BASE.filter(item => (!item.adminOnly || isAdmin) && (!item.emailOnly || logadoEmail))
 
   async function handleLogout() {
     const supabase = createClient()
