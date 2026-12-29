@@ -24,6 +24,7 @@ export default function LoginPage() {
   const [codigo, setCodigo] = useState('')
   const [codigoEnviadoPara, setCodigoEnviadoPara] = useState<string | null>(null)
   const [reenviarEm, setReenviarEm] = useState(0)
+  const [avisoCodigo, setAvisoCodigo] = useState('')
 
   useEffect(() => {
     if (reenviarEm <= 0) return
@@ -31,20 +32,29 @@ export default function LoginPage() {
     return () => clearTimeout(t)
   }, [reenviarEm])
 
-  async function pedirCodigo(e?: React.FormEvent) {
+  async function pedirCodigo(e?: React.FormEvent, novo = false) {
     e?.preventDefault()
     if (!normalizarTelefone(telefone)) { toast('Informe o WhatsApp com DDD (ex: 62999999999)', 'error'); return }
     setLoading(true)
     try {
       const r = await fetch('/api/acesso/solicitar', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefone }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telefone, novo }),
       })
       const j = await r.json()
       if (!r.ok) throw new Error(j.erro || 'Erro ao enviar o código')
+      const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
       setCodigoEnviadoPara(j.mascara)
       setCodigo('')
-      setReenviarEm(60)
-      toast('Código enviado no seu WhatsApp', 'success')
+      if (j.reaproveitado) {
+        // Código anterior ainda vale: não gera outro
+        setAvisoCodigo(`Você já recebeu um código às ${hora(j.enviadoEm)} e ele ainda vale até ${hora(j.expiraEm)}. Confira a conversa no WhatsApp.`)
+        setReenviarEm(Math.max(0, 60 - Math.floor((Date.now() - new Date(j.enviadoEm).getTime()) / 1000)))
+        toast('Use o código que já foi enviado no seu WhatsApp', 'info')
+      } else {
+        setAvisoCodigo(`Enviamos o código às ${hora(j.enviadoEm)}. Ele vale até ${hora(j.expiraEm)}.`)
+        setReenviarEm(60)
+        toast('Código enviado no seu WhatsApp', 'success')
+      }
     } catch (err) {
       toast((err as Error).message, 'error')
     } finally {
@@ -154,7 +164,7 @@ export default function LoginPage() {
                   <ArrowLeft className="h-4 w-4" /> Trocar número
                 </button>
                 <p className="text-sm text-gray-600">
-                  Enviamos o código para <b>{codigoEnviadoPara}</b>. Ele vale por 10 minutos.
+                  WhatsApp <b>{codigoEnviadoPara}</b>. {avisoCodigo}
                 </p>
                 <div className="space-y-1.5">
                   <Label htmlFor="codigo">Código</Label>
@@ -174,10 +184,10 @@ export default function LoginPage() {
                 <button
                   type="button"
                   disabled={reenviarEm > 0 || loading}
-                  onClick={() => pedirCodigo()}
+                  onClick={() => pedirCodigo(undefined, true)}
                   className="w-full text-sm text-blue-700 disabled:text-gray-400"
                 >
-                  {reenviarEm > 0 ? `Reenviar código em ${reenviarEm}s` : 'Reenviar código'}
+                  {reenviarEm > 0 ? `Reenviar código em ${reenviarEm}s` : 'Não recebi — enviar um novo código'}
                 </button>
               </form>
             )

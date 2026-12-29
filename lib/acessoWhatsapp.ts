@@ -28,7 +28,7 @@ export async function bolaoComApostasAbertas() {
   return { bolao: valido ?? null, ultimoAberto: abertos[0] ?? null }
 }
 
-export async function solicitarCodigo(tel: string) {
+export async function solicitarCodigo(tel: string, opts: { forcarNovo?: boolean } = {}) {
   const db = createAdminClient()
   const { bolao, ultimoAberto } = await bolaoComApostasAbertas()
   if (!bolao) {
@@ -37,6 +37,20 @@ export async function solicitarCodigo(tel: string) {
       throw new ErroAcesso(`Apostas encerradas para o concurso ${ultimoAberto.concurso}${p ? ` (prazo: ${formatarPrazo(p)})` : ''}.`, 403)
     }
     throw new ErroAcesso('Nenhum bolão aberto para apostas no momento.', 403)
+  }
+
+  // Já tem código válido (não usado, no prazo, com tentativas)? Não gera outro: pede para digitar o mesmo.
+  const { data: vigentes } = await db.from('codigos_acesso').select('id, created_at, expira_em, tentativas')
+    .eq('telefone', tel).is('usado_em', null).gt('expira_em', new Date().toISOString())
+    .order('created_at', { ascending: false }).limit(1)
+  const vigente = vigentes?.[0]
+  if (vigente && vigente.tentativas < CODIGO.maxTentativas) {
+    if (!opts.forcarNovo) {
+      return { mascara: mascararTelefone(tel), validadeMin: CODIGO.validadeMin, reaproveitado: true,
+        enviadoEm: vigente.created_at as string, expiraEm: vigente.expira_em as string }
+    }
+    // "Reenviar código": invalida o anterior antes de gerar outro
+    await db.from('codigos_acesso').update({ expira_em: new Date().toISOString() }).eq('id', vigente.id)
   }
 
   const umaHora = new Date(Date.now() - 60 * 60 * 1000).toISOString()
@@ -65,7 +79,8 @@ export async function solicitarCodigo(tel: string) {
   if (!ok) throw new ErroAcesso('Não consegui enviar o WhatsApp agora. Tente de novo em instantes.', 503)
 
   console.log(`[ACESSO] 🔐 Código enviado para ${mascararTelefone(tel)}`)
-  return { mascara: mascararTelefone(tel), validadeMin: CODIGO.validadeMin }
+  return { mascara: mascararTelefone(tel), validadeMin: CODIGO.validadeMin, reaproveitado: false,
+    enviadoEm: new Date().toISOString(), expiraEm: expira.toISOString() }
 }
 
 /** Confere o código. Devolve até quando o acesso vale (prazo das apostas). */
