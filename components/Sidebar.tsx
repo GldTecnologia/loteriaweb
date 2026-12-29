@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { InstalarApp } from './InstalarApp'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard, Ticket, ListChecks,
@@ -78,7 +79,8 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="p-3 border-t border-blue-700">
+      <div className="p-3 border-t border-blue-700 space-y-1">
+        <InstalarApp />
         <button
           onClick={handleLogout}
           className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-blue-200 hover:bg-white/10 hover:text-white transition-all"

@@ -25,7 +25,8 @@ export async function proxy(request: NextRequest) {
 
   const path = request.nextUrl.pathname
   const isLoginPage = path.startsWith('/login')
-  const isPublic = path.startsWith('/api') || path.startsWith('/_next') || path === '/favicon.ico'
+  const isPublic = path.startsWith('/api') || path.startsWith('/_next') || path === '/favicon.ico' ||
+    path === '/manifest.webmanifest'
 
   if (isPublic) return supabaseResponse
 
