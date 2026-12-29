@@ -24,7 +24,7 @@ export async function imagemBilheteDoLote(codigo: string): Promise<{ png: Buffer
     modalidade: j0.modalidade || bolao.modalidade || '',
     concurso: bolao.concurso ?? '—',
     dataSorteio: bolao.data_sorteio ? formatDate(bolao.data_sorteio) : '—',
-    horaSorteio: bolao.hora_sorteio ?? null,
+    horaSorteio: bolao.hora_sorteio ? String(bolao.hora_sorteio).slice(0, 5) : null,
     participante: [...participantes].join(', '),
     registradoEm: dataHoraSP(j0.data || j0.created_at || new Date().toISOString()),
     jogos: jogos.map((j, i) => ({ seq: Number(j.sequencia) || i + 1, numeros: apostaToNumeros(j.aposta) })),
