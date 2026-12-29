@@ -7,20 +7,19 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
-import { KeyRound, Mail, Lock, Eye, EyeOff, MessageCircle, ArrowLeft } from 'lucide-react'
+import { Mail, Lock, Eye, EyeOff, MessageCircle, ArrowLeft } from 'lucide-react'
 import { normalizarTelefone } from '@/lib/utils'
 
-type Mode = 'whatsapp' | 'login' | 'token'
+type Mode = 'whatsapp' | 'login'
 
 export default function LoginPage() {
   const router = useRouter()
   const { toast } = useToast()
-  const [mode, setMode] = useState<Mode>('whatsapp')
+  const [mode, setMode] = useState<Mode>('login')
   const [loading, setLoading] = useState(false)
   const [showPass, setShowPass] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [token, setToken] = useState('')
   const [telefone, setTelefone] = useState('')
   const [codigo, setCodigo] = useState('')
   const [codigoEnviadoPara, setCodigoEnviadoPara] = useState<string | null>(null)
@@ -85,23 +84,6 @@ export default function LoginPage() {
     }
   }
 
-  async function handleTokenLogin(e: React.FormEvent) {
-    e.preventDefault()
-    setLoading(true)
-    try {
-      const r = await fetch('/api/acesso/token', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token.trim() }),
-      })
-      const j = await r.json()
-      if (!r.ok) throw new Error(j.erro || 'Token inválido ou expirado')
-      router.push('/dashboard')
-    } catch (err: unknown) {
-      toast((err as Error).message || 'Token inválido', 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-blue-900 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
@@ -119,17 +101,6 @@ export default function LoginPage() {
           {/* Tabs */}
           <div className="flex gap-2 p-1 bg-gray-100 rounded-lg mb-6">
             <button
-              onClick={() => setMode('whatsapp')}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-all ${
-                mode === 'whatsapp'
-                  ? 'bg-white text-green-700 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              <MessageCircle className="h-4 w-4" />
-              WhatsApp
-            </button>
-            <button
               onClick={() => setMode('login')}
               className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-all ${
                 mode === 'login'
@@ -141,15 +112,15 @@ export default function LoginPage() {
               E-mail
             </button>
             <button
-              onClick={() => setMode('token')}
+              onClick={() => setMode('whatsapp')}
               className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-all ${
-                mode === 'token'
-                  ? 'bg-white text-blue-800 shadow-sm'
+                mode === 'whatsapp'
+                  ? 'bg-white text-green-700 shadow-sm'
                   : 'text-gray-500 hover:text-gray-700'
               }`}
             >
-              <KeyRound className="h-4 w-4" />
-              Token
+              <MessageCircle className="h-4 w-4" />
+              WhatsApp
             </button>
           </div>
 
@@ -210,7 +181,7 @@ export default function LoginPage() {
                 </button>
               </form>
             )
-          ) : mode === 'login' ? (
+          ) : (
             <form onSubmit={handleEmailLogin} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="email">E-mail</Label>
@@ -251,30 +222,6 @@ export default function LoginPage() {
               </div>
               <Button type="submit" className="w-full" loading={loading} size="lg">
                 Entrar
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleTokenLogin} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="token">Código de acesso</Label>
-                <div className="relative">
-                  <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <Input
-                    id="token"
-                    type="text"
-                    placeholder="Cole o token aqui"
-                    className="pl-9 font-mono"
-                    value={token}
-                    onChange={e => setToken(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-              <p className="text-xs text-gray-500">
-                Token temporário fornecido pelo administrador do bolão.
-              </p>
-              <Button type="submit" className="w-full" loading={loading} size="lg">
-                Acessar com Token
               </Button>
             </form>
           )}
