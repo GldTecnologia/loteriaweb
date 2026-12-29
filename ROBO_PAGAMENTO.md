@@ -458,3 +458,11 @@ lembretes de cobrança.
   "⏰ … em atraso há N dias" a cada 2 dias, até 3 vezes, das 10h às 20h. Em revisão ou pago não recebe.
 - Robô: comprovante casa pelo txid individual. Se a pessoa pagou pelo QR do grupo (sem txid), aprova quando o
   remetente tem **uma única** cobrança mensal pendente com aquele valor e o comprovante tem E2E; senão vai para revisão.
+
+## 12. Depois da baixa e cobrança de atraso (implementado)
+
+- Após a baixa (automática ou manual em Relatórios com o lote todo pago), o robô envia o **comprovante
+  estilo bilhete** (`lib/gerarBilhete.ts`, `lib/bilheteBolao.ts`, `GET/POST /api/bilhete`).
+- Envio manual e reenvio no mensal podem usar a mensagem **⏰ em atraso**; o lembrete automático usa a
+  mesma mensagem (2+ dias, a cada 2 dias, até 3x, 10h–20h).
+- Visão geral de tudo: **DOCUMENTACAO.md**.

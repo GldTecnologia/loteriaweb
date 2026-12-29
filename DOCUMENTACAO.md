@@ -1,0 +1,198 @@
+# Gestão de Apostas — Documentação do sistema
+
+Registro de tudo o que foi implementado entre 28/12/2026 (commits `94f212d` → `99e3277`).
+Documentos de detalhe: **ROBO_PAGAMENTO.md** (robô e OCR), **AGENDADOR.md** (agendador da conferência),
+**MULTI_TENANT.md** (estudo de múltiplos clientes).
+
+---
+
+## 1. Visão geral
+
+| Item | Detalhe |
+|---|---|
+| Stack | Next.js 16 (App Router, `proxy.ts`, `instrumentation.ts`), React 19, TypeScript, Tailwind 4, Radix UI |
+| Banco | Supabase (Postgres + Auth). Cliente `anon` no navegador; cliente `service_role` só no servidor (`lib/supabase/admin.ts`) |
+| WhatsApp | Baileys 7, singleton no próprio Next (`lib/whatsapp.ts`), sessão em `~/.wa-loteria-auth` |
+| Produção | VPS, pasta `/loteriaweb`, pm2 `loteriaweb` (porta 3000 atrás do nginx), `https://loterias.gldtecnologia.com.br` |
+| App | PWA instalável no Android e iPhone |
+
+Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembretes).
+
+---
+
+## 2. Funcionalidades
+
+### 2.1 Robô de pagamento — bolão aberto
+- Ao registrar jogos, o WhatsApp é **obrigatório** (`jogos.telefone`). No login pelo WhatsApp ele já vem preenchido e travado.
+- Ao confirmar os jogos, `POST /api/cobrancas` cria a cobrança (`cobrancas`, origem `bolao`) e o robô manda no privado o valor e o PIX Copia e Cola.
+- Valor do lote = `valor_cota × participantes distintos` do lote (cada participante paga 1 cota, independentemente de quantos jogos tenha).
+- O QR Code usa como **txid** o `codigo_autenticacao` (sem hífens, 25 caracteres). Os bancos imprimem esse código no comprovante, e é por ele que o robô acha o lote.
+- A pessoa manda o comprovante (imagem ou PDF). O robô (`lib/roboPagamento.ts`) lê com **OCR gratuito** (`lib/lerComprovante.ts`: tesseract.js + pdfjs, sem IA paga) e confere:
+  - é PIX;
+  - txid encontrado;
+  - valor;
+  - recebedor = titular da chave PIX;
+  - data ≥ data do registro;
+  - código E2E não usado antes.
+- **Tudo confere:** cobrança e jogos ficam **pagos**, o robô responde "✅ Pagamento confirmado!" e envia o **comprovante-bilhete** (2.4).
+- **Algo não confere:** a cobrança vai para `aguardando_revisao`, o robô explica o motivo, e opcionalmente avisa o admin (`WHATSAPP_ADMIN_JID`).
+- O robô ignora mensagens de grupos, broadcast, newsletter e textos. Arquivos recebidos ficam em `~/.wa-loteria-comprovantes`.
+- Baixa manual em **Relatórios** continua: quando o **último jogo do lote** é marcado pago, quita a cobrança e envia o bilhete (`POST /api/bilhete`).
+
+### 2.2 Mensal — participantes e cobrança individual
+- Tela **Participantes** (admin): por grupo (FAMILIA, MEU, MILIONARIOS TI, FUTUROS RICOS…) cadastra nome, WhatsApp, **cotas** (peso no rateio) e ativo/inativo.
+- **Na renovação** (`lib/confAutomatico.ts`), quando o grupo tem participantes cadastrados:
+  - **rateio:** `valor a pagar ÷ soma das cotas` (prêmio acumulado já descontado do total);
+  - **no grupo:** continua o resumo e o PIX de sempre, e mais o aviso de que cada um recebeu no privado;
+  - **cada pessoa,** no privado: a mesma imagem de renovação, com a parte dela e um QR com txid próprio, mais o pedido do comprovante (`lib/cobrancaMensal.ts`).
+- Sem participantes cadastrados, nada muda (regra antiga, só no grupo).
+- O robô dá baixa pelo txid individual. Se a pessoa pagou pelo QR do grupo, aprova quando o remetente tem **uma única** cobrança mensal pendente com aquele valor e o comprovante tem E2E. Caso contrário, vai para revisão.
+- **Controle de Pagamento** (mesma tela), por ciclo:
+  - pagos / pendentes / atrasados e total recebido;
+  - ações: reenviar (texto normal), cobrar atraso (texto de atraso), marcar pago, voltar a pendente, cancelar;
+  - cancelar tira a cobrança do índice único, permitindo gerar outra no mesmo ciclo.
+- **Enviar cobrança agora** (fora da renovação ou para teste): valor por cota e mensagem **🔔 normal** ou **⏰ em atraso**.
+
+### 2.3 Lembretes automáticos de atraso
+- O agendador roda `enviarLembretesAtraso()` a cada 15 minutos.
+- **Regra:** cobrança mensal **pendente** há **2+ dias** recebe "⏰ … está em atraso há N dias" com o PIX.
+- **Frequência:** a cada **2 dias**, no máximo **3 vezes**, das **10h às 20h**.
+- **Quem não recebe:** cobrança em revisão, paga, cancelada ou de participante inativo.
+- Constantes em `LEMBRETE` (`lib/cobrancaMensal.ts`).
+
+### 2.4 Comprovante no estilo bilhete
+- `lib/gerarBilhete.ts` → `gerarImagemBilhete()`: papel de bobina serrilhado, cabeçalho na cor da modalidade, dados do concurso, dezenas em bolinhas, valor, selo **PAGO** ou **PAGAMENTO PENDENTE**, código de autenticação, QR e o aviso *"Não é bilhete oficial da CAIXA"*.
+- **Por decisão:** não reproduz marca, logo nem layout da CAIXA.
+- `GET /api/bilhete?codigo=<uuid>` devolve o PNG. A tela **Comprovante** do site mostra o bilhete (um por lote), e Salvar PDF e Imprimir usam essa imagem.
+- Enviado no WhatsApp após a baixa automática ou a baixa manual (uma vez por lote; o controle fica em memória).
+
+### 2.5 Conferência no mesmo estilo
+- `gerarImagemResultado()` (`lib/gerarImagem.ts`) delega para `gerarImagemResultadoBilhete()`, mantendo os mesmos parâmetros.
+- **Conteúdo:** sorteados (Dupla Sena separada em 1º e 2º sorteio), prêmio do dia e acumulados, aviso "PRÊMIO ACUMULOU!", premiação por faixa, ganhadores, apostas com acertos (acerto em bolinha cheia, ★ para premiado), próximo concurso.
+- Mais de 20 apostas são divididas em partes ("PARTE 1/2"). O desenho antigo ficou em `gerarImagemResultadoAntigo()`.
+- Modelos de exemplo: `comprovantes/modelos/` (pasta fora do git).
+
+### 2.6 Agendador da conferência (dentro da plataforma)
+- Substitui o cron do Linux. Detalhes em **AGENDADOR.md**.
+- **Vários agendamentos,** cada um com dias, início, fim, intervalo e repescagem (ex.: Seg a Qui 22:30, Sex, Dom 14:00).
+- **Espera o rateio oficial:** só confere quando a Caixa publica os **prêmios**, não só as dezenas. Até lá a situação é `aguardando_rateio` e o **especial não é excluído**.
+- Trava contra duas conferências ao mesmo tempo. Tela **Agendador** com situação por grupo e o botão "Executar agora".
+
+### 2.7 Data do sorteio
+- `formatDate()` exibia um dia antes: `YYYY-MM-DD` era lido como meia-noite UTC, que vira o dia anterior no horário de Brasília. Agora mostra exatamente a data do banco.
+- **Cadastre a data real** do sorteio.
+
+### 2.8 Login de participante pelo WhatsApp (substitui o token)
+- **Login:** abas **E-mail** (admins) e **WhatsApp** (participantes). O token de acesso foi **removido** da tela de login, de Configurações e da API.
+- **Fluxo:**
+  1. A pessoa informa o número.
+  2. O servidor verifica se há **bolão aberto dentro do prazo de apostas**. Se não houver, responde "Apostas encerradas…" e não envia nada.
+  3. O robô envia um **código de 6 dígitos**.
+  4. A pessoa digita o código e cai em **Incluir Jogos**, com o WhatsApp preenchido e travado.
+- **Regras do código** (`lib/acessoWhatsapp.ts`, constantes `CODIGO`):
+  - vale **10 minutos** e serve para **várias entradas** dentro desse tempo;
+  - se a pessoa pedir de novo com um código válido, **não gera outro**: mostra "Você já recebeu um código às HH:MM…";
+  - "Não recebi — enviar um novo código" invalida o anterior e gera outro;
+  - máximo de 3 códigos novos por número por hora e 5 tentativas erradas por código;
+  - só o **hash** do código fica no banco.
+- **Validade do acesso:** até o **prazo de apostas** do bolão (sem prazo: 12 h).
+- **Prazo de apostas:** `boloes.apostas_ate`; vazio = **1 hora antes do sorteio** (`hora_sorteio`, ou 20:00 se não houver).
+  - O campo "Apostas até" fica em **Novo Bolão**.
+  - A tela de jogos mostra o prazo e bloqueia o registro depois dele.
+  - Funções `prazoApostas()` e `apostasAbertas()` em `lib/utils.ts`.
+- **Participante do WhatsApp:** vê Dashboard, Incluir Jogos e Relatórios. **Conferência** fica oculta no menu e bloqueada no `proxy.ts` (lista `SO_EMAIL`).
+
+### 2.9 App instalável (PWA)
+- **Arquivos:** `app/manifest.ts`, `viewport`/`appleWebApp` em `app/layout.tsx`.
+- **Ícones** em `public/`: opção "Volante" — cartela BOLÃO, gerada por script (`icon-192`, `icon-512`, `icon-maskable-512`, `apple-touch-icon`, `apple-touch-icon-precomposed`). A versão vai em `?v=2` para quebrar o cache.
+- **Botão "Instalar app"** no menu (`components/InstalarApp.tsx`):
+  - Android/Chrome: abre a instalação;
+  - iPhone: mostra o passo a passo do Safari (Compartilhar → Adicionar à Tela de Início);
+  - some quando o app já está instalado.
+- Sem uso offline (precisa de internet). As atualizações chegam sem reinstalar.
+
+---
+
+## 3. Segurança
+
+- **Sessão de participante assinada:** cookie `acesso` httpOnly com HMAC (`lib/acessoSessao.ts`), validado no `proxy.ts`.
+  - O antigo `token_acesso_ok=1` era criado no navegador e podia ser **forjado**; foi eliminado.
+  - Segredo: `ACESSO_SECRET` ou, na falta dele, `SUPABASE_SERVICE_ROLE_KEY`.
+- **Chave `service_role`:** só no servidor, no arquivo `/loteriaweb/.env.production.local` da VPS (chmod 600, **fora do git**).
+- **Tabelas novas** (`cobrancas`, `comprovantes`, `participantes_grupo`, `codigos_acesso`, `agendador_conferencia`): RLS ligado e sem políticas públicas; só o servidor acessa.
+- **APIs de admin** (`/api/participantes`, `/api/cobrancas-mensal`, `/api/agendador`, `POST /api/bilhete`): exigem login de admin (`lib/adminServer.ts` + `NEXT_PUBLIC_ADMIN_EMAILS`).
+- **Pasta `comprovantes/`** (comprovantes reais e modelos): no `.gitignore`.
+- ⚠️ O `.env.local` **está versionado** no git (commit antigo). Não coloque segredos novos nele.
+- ⚠️ Recomendação pendente: **trocar a senha root da VPS** e **rotacionar a chave `service_role`** do Supabase (as duas circularam em conversa).
+
+---
+
+## 4. Banco de dados — migrations
+
+Rodar no **SQL Editor do Supabase**, nesta ordem. Todas podem ser executadas de novo sem problema.
+
+| Arquivo | Cria / altera | Status |
+|---|---|---|
+| `MIGRATION_PAGAMENTO.sql` | `jogos.telefone`, `cobrancas`, `comprovantes` | ✅ rodada |
+| `MIGRATION_AGENDADOR.sql` | `agendador_conferencia` (+ coluna `agendamentos jsonb`) | ✅ rodada |
+| `MIGRATION_MENSAL.sql` | `participantes_grupo`; colunas `nome_grupo, modalidade, participante_id, ciclo_inicio, ciclo_fim` em `cobrancas` | ✅ rodada |
+| `MIGRATION_ACESSO.sql` | `boloes.apostas_ate`, `codigos_acesso` | ✅ rodada |
+
+Sem migration, o código degrada sem quebrar: o cadastro de jogos salva sem telefone, e o mensal sem participantes segue a regra antiga.
+
+---
+
+## 5. Variáveis de ambiente
+
+| Variável | Onde | Para quê |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `.env.local` | Supabase (navegador e servidor) |
+| `SUPABASE_SERVICE_ROLE_KEY` | `.env.production.local` (VPS) | Servidor: robô, cobranças, acesso, agendador |
+| `ACESSO_SECRET` | opcional | Segredo da assinatura do cookie de participante |
+| `NEXT_PUBLIC_ADMIN_EMAILS` | `.env.local` | E-mails de admin |
+| `NEXT_PUBLIC_SITE_URL` | `.env.local` | URL pública |
+| `WHATSAPP_ADMIN_JID` | opcional | Avisar o admin sobre comprovante em revisão |
+| `CONFERENCIA_AGENDADOR` | opcional | `on`/`off` força o agendador (padrão: liga só em produção) |
+| `SMTP_*` | `.env.local` | E-mail do comprovante |
+| `WA_AUTH_PATH`, `COMPROVANTES_PATH`, `OCR_CACHE_PATH` | opcionais | Pastas da sessão do WhatsApp, dos comprovantes e do cache do OCR |
+
+---
+
+## 6. Telas e rotas
+
+**Telas:**
+- **Participante e admin:** Dashboard, Incluir Jogos, Comprovante, Relatórios.
+- **Só login por e-mail:** Conferência.
+- **Admin:** Bolões (+ Novo, com "Apostas até"), Ag. Conferência, Agendador, Participantes, WhatsApp, Configurações (só chave PIX).
+
+**APIs novas:**
+- `cobrancas`, `cobrancas-mensal`, `participantes`, `bilhete`, `agendador`;
+- `acesso/solicitar`, `acesso/verificar`, `acesso/me`, `acesso/sair`.
+
+---
+
+## 7. Infraestrutura (VPS)
+
+- **Deploy:**
+  1. `git pull --ff-only` em `/loteriaweb`;
+  2. backup do `.next`;
+  3. `npm run build` (em caso de falha: restaura o `.next` e faz `git reset` para o commit anterior);
+  4. `pm2 restart loteriaweb --update-env`;
+  5. checar `/login` (200) e `/api/whatsapp-status` (`conectado: true`).
+- **Arquivos novos em `public/`** só passam a ser servidos depois do restart.
+- **Cron:** as linhas de `api/executar` estão **comentadas** no crontab do root (a conferência roda pelo agendador interno). Backup em `/root/crontab.backup-*`.
+- **nginx** (`/etc/nginx/sites-available/bolao`): removido o redirecionamento antigo `/` → `/login.html`, que dava 404 e quebrava o app no iPhone. Backup em `/root/nginx-bolao.backup-202612282226`.
+- **Alterações locais antigas da VPS** guardadas em `git stash` (`vps-local-antes-robo-pagamento`). A correção do WhatsApp já foi incorporada ao repositório.
+- **Dependências com versão travada:** `@napi-rs/canvas` **0.1.100** (precisa bater com a do pdfjs; outra versão derruba o servidor ao ler PDF).
+
+---
+
+## 8. Pendências e ideias
+
+- Tela de **revisão de comprovantes** em `aguardando_revisao` (hoje só pelo banco ou pela baixa manual).
+- **Padronização visual** das telas e ajuste para celular (estimativa de 6 a 8 dias, por etapas).
+- Imagem de **renovação** no estilo bilhete (a conferência e o comprovante já estão nesse estilo).
+- Campo "Apostas até" também na **edição** de bolões já criados (hoje só na criação).
+- Bolão 22 (Mega da Virada): conferir `hora_sorteio` (está 11:00, então as apostas fecham 10:00 de 01/01).
+- Especial da Mega (MEU, 3100) está com status **I**; precisa ser **A** para ser conferido.
+- Segurança: trocar a senha root e rotacionar a `service_role` (seção 3).
