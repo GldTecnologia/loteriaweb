@@ -164,3 +164,172 @@ export async function gerarImagemBilhete(b: BilheteParams): Promise<Buffer> {
 
   return canvas.toBuffer('image/png')
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  CONFERÊNCIA (resultado do concurso) — mesmo estilo bilhete
+// ═════════════════════════════════════════════════════════════════════════════
+
+export interface ResultadoBilheteParams {
+  nomeGrupo: string; modalidade: string; concurso: number; data: string
+  numeros: number[]; numeros2?: number[] | null
+  premioDia: string; acumuladoAntes: string; acumuladoAtualizado: string
+  apostas: { seq: number; idx: number; nome: string; nums: number[]; acertos: number; premiado: boolean; apostador?: string; participante?: string }[]
+  premios: { descricaoFaixa: string; numeroDeGanhadores: number; valorPremio: number }[]
+  ganhadores: { municipio: string; uf: string; ganhadores: number }[]
+  acumulado: boolean; valorEstimadoProximo: number
+  proximoConcurso?: number | null; dataProximoConcurso?: string | null
+  parte?: number; totalPartes?: number; totalApostas?: number
+}
+
+const POR_LINHA_RES = 10
+const R_RES = 19
+const PASSO_RES = (PW - IN * 2) / POR_LINHA_RES
+
+function bolinhas(ctx: Ctx, y: number, nums: number[], estilo: (n: number) => { fundo: string; borda: string; texto: string }, centralizar = false) {
+  nums.forEach((n, i) => {
+    const col = i % POR_LINHA_RES, row = Math.floor(i / POR_LINHA_RES)
+    const naLinha = Math.min(POR_LINHA_RES, nums.length - row * POR_LINHA_RES)
+    const desloc = centralizar ? (POR_LINHA_RES - naLinha) * PASSO_RES / 2 : 0
+    const cx = PX + IN + desloc + PASSO_RES * col + PASSO_RES / 2
+    const cy = y + R_RES + row * (R_RES * 2 + 8)
+    const e = estilo(n)
+    ctx.beginPath(); ctx.arc(cx, cy, R_RES, 0, Math.PI * 2)
+    ctx.fillStyle = e.fundo; ctx.fill()
+    ctx.lineWidth = 2; ctx.strokeStyle = e.borda; ctx.stroke()
+    ctx.fillStyle = e.texto; ctx.textAlign = 'center'; ctx.font = `bold 15px ${MONO}`
+    ctx.fillText(p2(n), cx, cy + 5)
+  })
+  return Math.ceil(nums.length / POR_LINHA_RES) * (R_RES * 2 + 8)
+}
+
+function rotuloCentro(ctx: Ctx, y: number, txt: string, cor = CINZA) {
+  ctx.textAlign = 'center'; ctx.fillStyle = cor; ctx.font = `bold 12px ${MONO}`
+  ctx.fillText(txt, W / 2, y)
+}
+
+/** Desenha o bilhete de resultado e devolve a altura usada. */
+function desenharResultado(ctx: Ctx, r: ResultadoBilheteParams, H: number): number {
+  const cor = COR[r.modalidade] ?? COR_PADRAO
+  ctx.fillStyle = '#e5e7eb'; ctx.fillRect(0, 0, W, H)
+  const topo = 30
+  papel(ctx, topo, H - 30)
+
+  // ── Cabeçalho
+  let y = topo + 22
+  ctx.fillStyle = cor.forte; ctx.fillRect(PX + IN, y, PW - IN * 2, 104)
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'
+  ctx.font = `bold 13px ${MONO}`; ctx.fillText((r.nomeGrupo || 'BOLÃO').toUpperCase(), W / 2, y + 26)
+  ctx.font = `bold 34px ${MONO}`; ctx.fillText(r.modalidade.toUpperCase(), W / 2, y + 64)
+  ctx.font = `12px ${MONO}`; ctx.fillText(`RESULTADO · CONCURSO ${r.concurso} · ${r.data}`, W / 2, y + 88)
+  if (r.parte && r.totalPartes && r.totalPartes > 1) {
+    ctx.textAlign = 'right'; ctx.font = `bold 11px ${MONO}`
+    ctx.fillText(`PARTE ${r.parte}/${r.totalPartes}`, PX + PW - IN - 10, y + 18)
+  }
+  y += 104 + 30
+
+  // ── Sorteados
+  const sorteados = [...r.numeros, ...(r.numeros2 || [])]
+  const cheia = () => ({ fundo: cor.forte, borda: cor.escura, texto: '#ffffff' })
+  if (r.numeros2?.length) {
+    rotuloCentro(ctx, y, '1º SORTEIO'); y += 10
+    y += bolinhas(ctx, y, r.numeros, cheia, true) + 18
+    rotuloCentro(ctx, y, '2º SORTEIO'); y += 10
+    y += bolinhas(ctx, y, r.numeros2, cheia, true) + 14
+  } else {
+    rotuloCentro(ctx, y, 'NÚMEROS SORTEADOS'); y += 10
+    y += bolinhas(ctx, y, r.numeros, cheia, true) + 14
+  }
+  tracejado(ctx, y); y += 28
+
+  // ── Valores do bolão
+  linha(ctx, y, 'PRÊMIO DO DIA', r.premioDia, true); y += 24
+  linha(ctx, y, 'ACUMULADO ANTES', r.acumuladoAntes); y += 24
+  linha(ctx, y, 'NOVO ACUMULADO', r.acumuladoAtualizado, true); y += 20
+
+  if (r.acumulado) {
+    y += 10
+    const h = r.valorEstimadoProximo > 0 ? 58 : 40
+    ctx.fillStyle = '#fef3c7'; ctx.fillRect(PX + IN, y, PW - IN * 2, h)
+    ctx.lineWidth = 2; ctx.strokeStyle = '#b45309'; ctx.strokeRect(PX + IN, y, PW - IN * 2, h)
+    ctx.fillStyle = '#92400e'; ctx.textAlign = 'center'; ctx.font = `bold 16px ${MONO}`
+    ctx.fillText('PRÊMIO ACUMULOU!', W / 2, y + 25)
+    if (r.valorEstimadoProximo > 0) {
+      ctx.font = `12px ${MONO}`
+      ctx.fillText(`Estimativa do próximo: ${brl(r.valorEstimadoProximo)}`, W / 2, y + 46)
+    }
+    y += h
+  }
+  y += 16
+  tracejado(ctx, y); y += 28
+
+  // ── Premiação por faixa
+  if (r.premios.length) {
+    rotuloCentro(ctx, y, 'PREMIAÇÃO'); y += 26
+    ctx.font = `11px ${MONO}`; ctx.fillStyle = CINZA
+    ctx.textAlign = 'left'; ctx.fillText('FAIXA', PX + IN, y)
+    ctx.textAlign = 'center'; ctx.fillText('GANHADORES', W / 2 + 40, y)
+    ctx.textAlign = 'right'; ctx.fillText('PRÊMIO', PX + PW - IN, y)
+    y += 22
+    r.premios.forEach((pr, i) => {
+      const fx1 = i === 0
+      ctx.fillStyle = fx1 ? cor.escura : TINTA; ctx.font = `${fx1 ? 'bold ' : ''}13px ${MONO}`
+      ctx.textAlign = 'left'; ctx.fillText((pr.descricaoFaixa || '').slice(0, 20), PX + IN, y)
+      ctx.textAlign = 'center'; ctx.fillText((pr.numeroDeGanhadores || 0).toLocaleString('pt-BR'), W / 2 + 40, y)
+      ctx.textAlign = 'right'
+      ctx.fillText(fx1 && r.acumulado ? 'ACUMULADO' : brl(Number(pr.valorPremio || 0)), PX + PW - IN, y)
+      y += 22
+    })
+    y += 4
+    tracejado(ctx, y); y += 28
+  }
+
+  // ── Ganhadores da faixa principal
+  if (r.ganhadores.length && !r.acumulado) {
+    rotuloCentro(ctx, y, 'GANHADORES'); y += 24
+    for (const g of r.ganhadores) {
+      linha(ctx, y, `${g.municipio} · ${g.uf}`.slice(0, 34), String(g.ganhadores || 1)); y += 22
+    }
+    y += 4
+    tracejado(ctx, y); y += 28
+  }
+
+  // ── Apostas do bolão com acertos
+  if (r.apostas.length) {
+    rotuloCentro(ctx, y, `APOSTAS DO BOLÃO (${r.totalApostas ?? r.apostas.length})`); y += 28
+    for (const ap of r.apostas) {
+      const nome = (ap.nome || ap.apostador || ap.participante || '').trim()
+      const seq = ap.seq || ap.idx + 1 || 1
+      ctx.textAlign = 'left'; ctx.fillStyle = cor.escura; ctx.font = `bold 13px ${MONO}`
+      ctx.fillText(`JOGO ${p2(seq)}${nome ? '  ' + nome.toUpperCase().slice(0, 22) : ''}`, PX + IN, y)
+      const txt = ap.premiado ? `★ ${ap.acertos} ACERTOS` : `${ap.acertos} acerto${ap.acertos === 1 ? '' : 's'}`
+      ctx.textAlign = 'right'
+      ctx.fillStyle = ap.premiado ? '#15803d' : ap.acertos > 0 ? '#b45309' : CINZA
+      ctx.font = `${ap.premiado ? 'bold ' : ''}13px ${MONO}`
+      ctx.fillText(txt, PX + PW - IN, y)
+      y += 12
+      const nums = [...ap.nums].sort((a, b) => a - b)
+      y += bolinhas(ctx, y, nums, n => sorteados.includes(n)
+        ? { fundo: cor.forte, borda: cor.escura, texto: '#ffffff' }
+        : { fundo: '#ffffff', borda: '#d1d5db', texto: '#9ca3af' }) + 22
+    }
+    tracejado(ctx, y - 4); y += 24
+  }
+
+  // ── Próximo concurso + rodapé
+  if (r.proximoConcurso) {
+    linha(ctx, y, 'PRÓXIMO CONCURSO', `${r.proximoConcurso}${r.dataProximoConcurso ? ' · ' + r.dataProximoConcurso : ''}`); y += 30
+  }
+  ctx.textAlign = 'center'; ctx.fillStyle = '#9ca3af'; ctx.font = `10px ${MONO}`
+  ctx.fillText('loterias.gldtecnologia.com.br · conferência automática', W / 2, y)
+  ctx.fillText('Conferência do bolão. Não é documento oficial da CAIXA.', W / 2, y + 14)
+  return y + 14 + 50
+}
+
+export async function gerarImagemResultadoBilhete(r: ResultadoBilheteParams): Promise<Buffer> {
+  // 1ª passada mede a altura; 2ª desenha no tamanho certo
+  const rascunho = createCanvas(W, 12000)
+  const H = desenharResultado(rascunho.getContext('2d') as Ctx, r, 12000)
+  const canvas = createCanvas(W, H)
+  desenharResultado(canvas.getContext('2d') as Ctx, r, H)
+  return canvas.toBuffer('image/png')
+}

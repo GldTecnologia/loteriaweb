@@ -1,4 +1,5 @@
 import { createCanvas, CanvasRenderingContext2D } from 'canvas'
+import { gerarImagemResultadoBilhete } from './gerarBilhete'
 
 // ── Paleta por modalidade ────────────────────────────────────────────────────
 const PALETA: Record<string, { g1: string; g2: string; solid: string; light: string; badge: string }> = {
@@ -82,7 +83,13 @@ interface ResultadoParams {
 }
 
 // ── IMAGEM DE RESULTADO ──────────────────────────────────────────────────────
+// Conferência agora usa o estilo "bilhete" (lib/gerarBilhete.ts), igual ao comprovante do bolão.
+// O desenho antigo continua abaixo como gerarImagemResultadoAntigo.
 export async function gerarImagemResultado(params: ResultadoParams): Promise<Buffer> {
+  return gerarImagemResultadoBilhete(params)
+}
+
+export async function gerarImagemResultadoAntigo(params: ResultadoParams): Promise<Buffer> {
   const {
     nomeGrupo, modalidade, concurso, data, numeros, numeros2 = [], premioDia,
     acumuladoAntes, acumuladoAtualizado, apostas, premios = [], ganhadores = [],
