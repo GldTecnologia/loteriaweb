@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/components/ui/toast'
 import { isAdminEmail } from '@/lib/auth'
 import { formatBRL, normalizarTelefone } from '@/lib/utils'
-import { Users, Plus, Trash2, Save, Send, CheckCircle, Undo2, XCircle, AlertTriangle, Pencil, X } from 'lucide-react'
+import { Users, Plus, Trash2, Save, Send, CheckCircle, Undo2, XCircle, AlertTriangle, Pencil, X, AlarmClock } from 'lucide-react'
 
 interface Grupo { nome: string; modalidades: string[] }
 interface Participante { id: number; nome_grupo: string; nome: string; telefone: string; cotas: number; ativo: boolean }
@@ -59,7 +59,7 @@ export default function ParticipantesPage() {
   const [salvando, setSalvando] = useState(false)
   const [acaoId, setAcaoId] = useState<string | null>(null)
 
-  const [avulsa, setAvulsa] = useState({ modalidade: '', valor: '' })
+  const [avulsa, setAvulsa] = useState({ modalidade: '', valor: '', tipo: 'normal' as 'normal' | 'atraso' })
   const [enviandoAvulsa, setEnviandoAvulsa] = useState(false)
 
   useEffect(() => {
@@ -146,15 +146,15 @@ export default function ParticipantesPage() {
     await carregar()
   }
 
-  async function acaoCobranca(id: string, acao: 'reenviar' | 'marcar_pago' | 'marcar_pendente' | 'cancelar') {
+  async function acaoCobranca(id: string, acao: 'reenviar' | 'marcar_pago' | 'marcar_pendente' | 'cancelar', atraso?: boolean) {
     setAcaoId(id)
     try {
       const r = await fetch('/api/cobrancas-mensal', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, id }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, id, atraso }),
       })
       const j = await r.json()
       if (!r.ok) throw new Error(j.erro || 'Erro')
-      toast({ reenviar: 'Cobrança reenviada no WhatsApp', marcar_pago: 'Marcado como pago', marcar_pendente: 'Voltou para pendente', cancelar: 'Cobrança cancelada' }[acao], 'success')
+      toast(atraso ? 'Cobrança de atraso enviada no WhatsApp' : { reenviar: 'Cobrança reenviada no WhatsApp', marcar_pago: 'Marcado como pago', marcar_pendente: 'Voltou para pendente', cancelar: 'Cobrança cancelada' }[acao], 'success')
       await carregar()
     } catch (e) {
       toast((e as Error).message, 'error')
@@ -168,12 +168,12 @@ export default function ParticipantesPage() {
     const valor = Number(avulsa.valor.replace(',', '.'))
     if (!modalidade) { toast('Grupo sem modalidade ativa', 'error'); return }
     if (!(valor > 0)) { toast('Informe o valor por cota', 'error'); return }
-    if (!window.confirm(`Enviar cobrança de ${formatBRL(valor)} por cota (${modalidade}) para ${participantes.filter(p => p.ativo).length} participante(s) de ${grupo} no WhatsApp?`)) return
+    if (!window.confirm(`Enviar cobrança${avulsa.tipo === 'atraso' ? ' DE ATRASO' : ''} de ${formatBRL(valor)} por cota (${modalidade}) para ${participantes.filter(p => p.ativo).length} participante(s) de ${grupo} no WhatsApp?`)) return
     setEnviandoAvulsa(true)
     try {
       const r = await fetch('/api/cobrancas-mensal', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ acao: 'avulsa', nome_grupo: grupo, modalidade, valor_por_cota: valor }),
+        body: JSON.stringify({ acao: 'avulsa', nome_grupo: grupo, modalidade, valor_por_cota: valor, atraso: avulsa.tipo === 'atraso' }),
       })
       const j = await r.json()
       if (!r.ok) throw new Error(j.erro || 'Erro')
@@ -341,8 +341,11 @@ export default function ParticipantesPage() {
                           </td>
                           <td className="px-3 py-2 text-right whitespace-nowrap space-x-1">
                             {c.status !== 'pago' && c.status !== 'cancelado' && (<>
-                              <Button size="sm" variant="outline" loading={acaoId === c.id} onClick={() => acaoCobranca(c.id, 'reenviar')} title="Reenviar no WhatsApp">
+                              <Button size="sm" variant="outline" loading={acaoId === c.id} onClick={() => acaoCobranca(c.id, 'reenviar', false)} title="Reenviar cobrança (texto normal)">
                                 <Send className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="sm" variant="outline" disabled={acaoId === c.id} onClick={() => acaoCobranca(c.id, 'reenviar', true)} title="Cobrar atraso (texto de atraso)" className="text-orange-600">
+                                <AlarmClock className="h-3.5 w-3.5" />
                               </Button>
                               <Button size="sm" variant="outline" onClick={() => acaoCobranca(c.id, 'marcar_pago')} title="Marcar como pago" className="text-green-700">
                                 <CheckCircle className="h-3.5 w-3.5" />
@@ -370,7 +373,7 @@ export default function ParticipantesPage() {
           {/* Cobrança avulsa */}
           <div className="rounded-xl border border-dashed border-gray-300 p-4 space-y-3">
             <p className="text-sm font-semibold text-gray-700">Enviar cobrança agora (fora da renovação / teste)</p>
-            <div className="grid grid-cols-1 sm:grid-cols-[200px_160px_auto] gap-3 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-[180px_140px_170px_auto] gap-3 items-end">
               <div className="space-y-1">
                 <Label className="text-xs">Modalidade</Label>
                 <Select value={avulsa.modalidade || modalidades[0] || ''} onValueChange={v => setAvulsa({ ...avulsa, modalidade: v })}>
@@ -381,6 +384,16 @@ export default function ParticipantesPage() {
               <div className="space-y-1">
                 <Label className="text-xs">Valor por cota (R$)</Label>
                 <Input inputMode="decimal" placeholder="0,01" value={avulsa.valor} onChange={e => setAvulsa({ ...avulsa, valor: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Mensagem</Label>
+                <Select value={avulsa.tipo} onValueChange={v => setAvulsa({ ...avulsa, tipo: v as 'normal' | 'atraso' })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="normal">🔔 Cobrança normal</SelectItem>
+                    <SelectItem value="atraso">⏰ Em atraso</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <Button onClick={enviarAvulsa} loading={enviandoAvulsa} disabled={!participantes.some(p => p.ativo)}>
                 <Send className="h-4 w-4" /> Enviar para {participantes.filter(p => p.ativo).length} participante(s)

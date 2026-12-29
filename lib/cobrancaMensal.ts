@@ -67,7 +67,7 @@ export interface ResumoRenovacao {
  * Cria uma cobrança por participante ativo e envia no privado.
  * Idempotente: se a cobrança do ciclo já existe para a pessoa, não duplica nem reenvia.
  */
-export async function criarCobrancasMensal(r: ResumoRenovacao, opts: { comResumo?: boolean } = {}) {
+export async function criarCobrancasMensal(r: ResumoRenovacao, opts: { comResumo?: boolean; atraso?: boolean } = {}) {
   const comResumo = opts.comResumo !== false
   const db = createAdminClient()
   const participantes = await listarParticipantes(r.nomeGrupo)
@@ -106,7 +106,8 @@ export async function criarCobrancasMensal(r: ResumoRenovacao, opts: { comResumo
 
     try {
       await enviarCobrancaIndividual({
-        waJid, nome: p.nome, cotas: p.cotas, valor, txid, chave, resumo: comResumo ? r : null,
+        waJid, nome: p.nome, cotas: p.cotas, valor, txid, chave, resumo: comResumo && !opts.atraso ? r : null,
+        atraso: opts.atraso ? { dias: 0, modalidade: r.modalidade, nomeGrupo: normGrupo(r.nomeGrupo), cicloInicio: r.cicloInicio, cicloFim: r.cicloFim } : undefined,
       })
       await db.from('cobrancas').update({ mensagens_enviadas: 1, ultima_cobranca_em: new Date().toISOString() }).eq('id', cob.id)
       resultado.enviadas++
@@ -164,7 +165,7 @@ async function enviarCobrancaIndividual(a: {
     const at = a.atraso
     if (qr) await enviarImagemBuffer(a.waJid, qr, `📷 QR Code PIX — ${formatBRL(a.valor)}`)
     await enviarMensagem(a.waJid, [
-      `⏰ Olá, *${primeiroNome}*! Seu pagamento do bolão *${[at.modalidade, at.nomeGrupo].filter(Boolean).join(' · ')}* está *em atraso há ${at.dias} dia${at.dias === 1 ? '' : 's'}*.`, ``,
+      `⏰ Olá, *${primeiroNome}*! Seu pagamento do bolão *${[at.modalidade, at.nomeGrupo].filter(Boolean).join(' · ')}* está *em atraso${at.dias > 0 ? ` há ${at.dias} dia${at.dias === 1 ? '' : 's'}` : ''}*.`, ``,
       `💰 Sua parte: *${formatBRL(a.valor)}*${cotasTxt}`,
       ...(at.cicloInicio ? [`🎯 Concursos ${at.cicloInicio} a ${at.cicloFim ?? at.cicloInicio}`] : []), ``,
       `📲 Pague pelo QR Code acima ou pelo PIX Copia e Cola abaixo e *encaminhe o comprovante aqui* (print ou PDF).`,
@@ -183,7 +184,7 @@ async function enviarCobrancaIndividual(a: {
 }
 
 /** Reenvia uma cobrança pendente (mensal) para o participante. */
-export async function reenviarCobranca(id: string) {
+export async function reenviarCobranca(id: string, opts: { atraso?: boolean } = {}) {
   const db = createAdminClient()
   const { data: c, error } = await db.from('cobrancas').select('*').eq('id', id).single()
   if (error || !c) throw new Error('Cobrança não encontrada')
@@ -197,6 +198,10 @@ export async function reenviarCobranca(id: string) {
   }
   await enviarCobrancaIndividual({
     waJid, nome: c.participante, cotas, valor: Number(c.valor), txid: c.txid, chave: await chavePix(), resumo: null,
+    // Sem escolha explícita: usa o texto de atraso quando já passou do prazo
+    atraso: (opts.atraso ?? diasDeAtraso(c.created_at) >= LEMBRETE.aposDias)
+      ? { dias: diasDeAtraso(c.created_at), modalidade: c.modalidade, nomeGrupo: c.nome_grupo, cicloInicio: c.ciclo_inicio, cicloFim: c.ciclo_fim }
+      : undefined,
   })
   await db.from('cobrancas').update({
     wa_jid: waJid, mensagens_enviadas: (c.mensagens_enviadas || 0) + 1, ultima_cobranca_em: new Date().toISOString(),
@@ -204,7 +209,7 @@ export async function reenviarCobranca(id: string) {
 }
 
 /** Cobrança avulsa para todos os participantes ativos (ex.: teste ou ajuste fora da renovação). */
-export async function gerarCobrancaAvulsa(nomeGrupo: string, modalidade: string, valorPorCota: number) {
+export async function gerarCobrancaAvulsa(nomeGrupo: string, modalidade: string, valorPorCota: number, atraso = false) {
   const db = createAdminClient()
   const { data: cfg } = await db.from('jogos_mensal').select('concurso_inicio, concurso_fim')
     .eq('nome_grupo', normGrupo(nomeGrupo)).eq('modalidade', modalidade).eq('status', 'A').limit(1)
@@ -215,7 +220,7 @@ export async function gerarCobrancaAvulsa(nomeGrupo: string, modalidade: string,
   return criarCobrancasMensal({
     modalidade, nomeGrupo, valorRenov: total, acumulado: 0, valorPagar: total,
     valorPorCota, cicloInicio: inicio, cicloFim: fim,
-  }, { comResumo: false })
+  }, { comResumo: false, atraso })
 }
 
 // ─── Lembretes de atraso ─────────────────────────────────────────────────────

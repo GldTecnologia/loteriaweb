@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     switch (b.acao) {
       case 'reenviar':
         await iniciarWhatsApp()
-        await reenviarCobranca(String(b.id))
+        await reenviarCobranca(String(b.id), { atraso: typeof b.atraso === 'boolean' ? b.atraso : undefined })
         return NextResponse.json({ ok: true })
       case 'marcar_pago':
         await darBaixa({ id: String(b.id), codigo_autenticacao: null })
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
         if (!(valor > 0)) return NextResponse.json({ erro: 'Informe o valor por cota' }, { status: 400 })
         if (!b.nome_grupo || !b.modalidade) return NextResponse.json({ erro: 'Grupo e modalidade obrigatórios' }, { status: 400 })
         await iniciarWhatsApp()
-        const r = await gerarCobrancaAvulsa(String(b.nome_grupo), String(b.modalidade), valor)
+        const r = await gerarCobrancaAvulsa(String(b.nome_grupo), String(b.modalidade), valor, b.atraso === true)
         return NextResponse.json({ ok: true, ...r })
       }
       default:
