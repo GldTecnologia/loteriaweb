@@ -104,6 +104,8 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
   }, [id])
 
   const jogoBase = jogos[0] ?? null
+  // Um bilhete por lote (codigo_autenticacao) do participante neste bolão
+  const codigosLote = [...new Set(jogos.map(j => j.codigo_autenticacao).filter(Boolean))]
 
   async function handleDownloadPDF() {
     setBaixando(true)
@@ -239,8 +241,14 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
       )}
 
       {/* Comprovante visual */}
-      <div id="comprovante-render">
-        <Comprovante jogos={jogos} />
+      <div id="comprovante-render" className="flex flex-col items-center gap-4">
+        {codigosLote.length
+          ? codigosLote.map(c => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={c} src={`/api/bilhete?codigo=${c}&v=${jogos.length}`} alt="Comprovante do bolão"
+                className="w-full max-w-[420px] h-auto" />
+            ))
+          : <Comprovante jogos={jogos} />}
       </div>
 
       {/* Ações */}

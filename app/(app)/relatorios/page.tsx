@@ -54,6 +54,14 @@ export default function RelatoriosPage() {
     } else {
       setJogos(prev => prev.map(j => j.id === id ? { ...j, status_pagamento: status } : j))
       toast(status === 'pago' ? 'Pagamento confirmado!' : 'Pagamento estornado', status === 'pago' ? 'success' : 'info')
+      // Lote todo pago → envia o comprovante (bilhete) no WhatsApp de quem registrou
+      const codigo = jogos.find(j => j.id === id)?.codigo_autenticacao
+      if (status === 'pago' && codigo) {
+        fetch('/api/bilhete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ codigo_autenticacao: codigo }),
+        }).then(r => r.json()).then(j => { if (j.enviado) toast('Comprovante enviado no WhatsApp 🎟️', 'success') }).catch(() => {})
+      }
     }
     setAtualizando(null)
   }

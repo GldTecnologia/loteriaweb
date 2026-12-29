@@ -250,6 +250,11 @@ export async function processarMensagemRecebida(msg: WAMessage) {
             `Seus jogos estão garantidos. Boa sorte! 🍀`,
           ].join('\n'))
       console.log(`[ROBO] ✅ Baixa automática — cobrança ${cobranca.id} (${cobranca.participante})`)
+      if (cobranca.codigo_autenticacao) {
+        const { enviarBilhetePago } = await import('./bilheteBolao')
+        await enviarBilhetePago(cobranca.codigo_autenticacao, jid)
+          .catch(e => console.error('[BILHETE] Falha ao enviar:', (e as Error).message))
+      }
       return
     }
   }
