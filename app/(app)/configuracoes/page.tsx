@@ -8,12 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Badge } from '@/components/ui/badge'
+
 import { useToast } from '@/components/ui/toast'
-import { Settings, Key, Plus, Trash2, Copy, CheckCircle, QrCode, XCircle } from 'lucide-react'
+import { CheckCircle, QrCode, XCircle } from 'lucide-react'
 import { isAdminEmail } from '@/lib/auth'
-import type { ChavePix, TokenAcesso } from '@/types'
-import { v4 as uuidv4 } from 'uuid'
+import type { ChavePix } from '@/types'
 import { validarChavePix, DICA_PIX, type TipoPix } from '@/lib/validarPix'
 
 const TIPO_PIX = ['CPF', 'CNPJ', 'EMAIL', 'TELEFONE', 'ALEATORIA'] as const
@@ -28,18 +27,12 @@ export default function ConfiguracoesPage() {
       if (!isAdminEmail(data.user?.email)) router.replace('/dashboard')
     })
   }, [router])
-  const [tokens, setTokens] = useState<TokenAcesso[]>([])
   const [loadingPix, setLoadingPix] = useState(false)
   const [formPix, setFormPix] = useState({ chave: '', tipo: 'EMAIL', nome: '', cidade: '' })
-  const [formToken, setFormToken] = useState({ nome: '', dias: '30' })
-  const [novoToken, setNovoToken] = useState('')
 
   async function loadData() {
     const supabase = createClient()
-    const [pixRes, tokensRes] = await Promise.all([
-      supabase.from('chave_pix').select('*').limit(1).single(),
-      supabase.from('tokens_acesso').select('*').order('created_at', { ascending: false }),
-    ])
+    const pixRes = await supabase.from('chave_pix').select('*').limit(1).single()
     if (pixRes.data) {
       setChavePix(pixRes.data)
       setFormPix({
@@ -49,7 +42,6 @@ export default function ConfiguracoesPage() {
         cidade: pixRes.data.cidade ?? '',
       })
     }
-    setTokens(tokensRes.data || [])
   }
 
   useEffect(() => { loadData() }, [])
@@ -77,46 +69,11 @@ export default function ConfiguracoesPage() {
     loadData()
   }
 
-  async function gerarToken() {
-    if (!formToken.nome.trim()) { toast('Informe o nome do portador', 'error'); return }
-    const supabase = createClient()
-    const token = uuidv4()
-    const dias = parseInt(formToken.dias) || 30
-    const expira = new Date()
-    expira.setDate(expira.getDate() + dias)
-
-    const { error } = await supabase.from('tokens_acesso').insert({
-      nome: formToken.nome.trim(),
-      token,
-      dias_validade: dias,
-      expira_em: expira.toISOString(),
-      ativo: true,
-    })
-
-    if (error) { toast('Erro ao gerar token', 'error'); return }
-    setNovoToken(token)
-    setFormToken({ nome: '', dias: '30' })
-    toast('Token gerado!', 'success')
-    loadData()
-  }
-
-  async function revogarToken(id: number) {
-    const supabase = createClient()
-    await supabase.from('tokens_acesso').update({ ativo: false }).eq('id', id)
-    toast('Token revogado', 'info')
-    loadData()
-  }
-
-  async function copyToken(t: string) {
-    await navigator.clipboard.writeText(t)
-    toast('Token copiado!', 'success')
-  }
-
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Configurações</h1>
-        <p className="text-gray-500 mt-1">Gerencie chave PIX e tokens de acesso</p>
+        <p className="text-gray-500 mt-1">Gerencie a chave PIX</p>
       </div>
 
       {/* Chave PIX */}
@@ -197,95 +154,6 @@ export default function ConfiguracoesPage() {
         </CardContent>
       </Card>
 
-      {/* Tokens de Acesso */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
-              <Key className="h-4 w-4 text-blue-700" />
-            </div>
-            <div>
-              <CardTitle>Tokens de Acesso</CardTitle>
-              <CardDescription>Tokens temporários para convidar participantes</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-3">
-            <p className="text-sm font-semibold text-gray-700">Gerar Novo Token</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2 space-y-1">
-                <Label className="text-xs">Nome do Portador</Label>
-                <Input
-                  placeholder="Para quem é este token?"
-                  value={formToken.nome}
-                  onChange={e => setFormToken(p => ({ ...p, nome: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Validade (dias)</Label>
-                <Input
-                  type="number"
-                  min="1"
-                  max="365"
-                  value={formToken.dias}
-                  onChange={e => setFormToken(p => ({ ...p, dias: e.target.value }))}
-                />
-              </div>
-            </div>
-            <Button size="sm" onClick={gerarToken}>
-              <Plus className="h-4 w-4" />
-              Gerar Token
-            </Button>
-          </div>
-
-          {novoToken && (
-            <div className="bg-green-50 border border-green-200 rounded-xl p-4">
-              <p className="text-sm font-semibold text-green-800 mb-2">Token gerado! Compartilhe com o participante:</p>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 bg-white border border-green-200 rounded-lg p-2 text-xs font-mono text-green-700 break-all">
-                  {novoToken}
-                </code>
-                <Button size="sm" variant="outline" onClick={() => copyToken(novoToken)}>
-                  <Copy className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {tokens.length > 0 && (
-            <div className="space-y-2">
-              {tokens.map(t => (
-                <div
-                  key={t.id}
-                  className={`flex items-center gap-3 p-3 rounded-xl border transition-colors ${t.ativo && new Date(t.expira_em) > new Date() ? 'bg-white border-gray-200' : 'bg-gray-50 border-gray-100 opacity-60'}`}
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold text-sm text-gray-900">{t.nome}</p>
-                      <Badge variant={t.ativo && new Date(t.expira_em) > new Date() ? 'success' : 'secondary'}>
-                        {t.ativo && new Date(t.expira_em) > new Date() ? 'Ativo' : 'Expirado'}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-gray-400 font-mono truncate mt-0.5">{t.token}</p>
-                    <p className="text-xs text-gray-400">Expira: {new Date(t.expira_em).toLocaleDateString('pt-BR')} · {t.dias_validade} dias</p>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button size="sm" variant="ghost" onClick={() => copyToken(t.token)} title="Copiar token">
-                      <Copy className="h-4 w-4 text-blue-500" />
-                    </Button>
-                    {t.ativo && (
-                      <Button size="sm" variant="ghost" onClick={() => revogarToken(t.id)} title="Revogar">
-                        <Trash2 className="h-4 w-4 text-red-400" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   )
 }
