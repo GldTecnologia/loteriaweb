@@ -8,8 +8,8 @@ export const metadata: Metadata = {
   applicationName: 'Gestão de Apostas',
   appleWebApp: { capable: true, title: 'Apostas', statusBarStyle: 'default' },
   icons: {
-    icon: [{ url: '/icon-192.png', sizes: '192x192', type: 'image/png' }],
-    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }],
+    icon: [{ url: '/icon-192.png?v=2', sizes: '192x192', type: 'image/png' }],
+    apple: [{ url: '/apple-touch-icon.png?v=2', sizes: '180x180' }],
   },
   formatDetection: { telephone: false },
 }
