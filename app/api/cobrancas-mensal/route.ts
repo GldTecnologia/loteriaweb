@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       }
       case 'cancelar': {
         const { error } = await createAdminClient().from('cobrancas')
-          .update({ status: 'cancelado' }).eq('id', String(b.id)).eq('origem', 'mensal').neq('status', 'pago')
+          .update({ status: 'cancelado', participante_id: null }).eq('id', String(b.id)).eq('origem', 'mensal').neq('status', 'pago')
         if (error) throw error
         return NextResponse.json({ ok: true })
       }
