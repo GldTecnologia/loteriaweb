@@ -14,6 +14,7 @@ export interface Agendamento {
   hora_fim: string        // "23:59"
   intervalo_min: number   // repetir a cada N minutos dentro da janela
   repescagem_ate: string  // manhã seguinte: continua até essa hora ("" = desliga)
+  conferir_feriados?: boolean  // true = confere também em feriado nacional (ausente = não confere)
 }
 
 export interface ConfigAgendador {
@@ -30,6 +31,7 @@ export const AGENDAMENTO_PADRAO: Agendamento = {
   hora_fim: '23:59',
   intervalo_min: 10,
   repescagem_ate: '12:00',
+  conferir_feriados: false,
 }
 
 export const CONFIG_PADRAO: ConfigAgendador = { ativo: true, agendamentos: [AGENDAMENTO_PADRAO] }
@@ -82,6 +84,12 @@ export function janelaAtual(cfg: ConfigAgendador, agora = new Date()): Janela {
     return { dentro: true, referencia: new Date(agora.getTime() - 24 * 3600 * 1000), tipo: 'repescagem', agendamento: resp }
   }
   return fora
+}
+
+/** Execução manual: confere em feriado se algum agendamento ativo do dia de referência permitir. */
+export function confereFeriadoNoDia(cfg: ConfigAgendador, referencia = new Date()): boolean {
+  const { dia } = agoraSP(referencia)
+  return cfg.agendamentos.some(a => a.ativo && !!a.conferir_feriados && diasSet(a.dias_semana).has(dia))
 }
 
 /** Valida um agendamento; retorna a mensagem de erro ou null. */

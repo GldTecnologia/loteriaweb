@@ -9,7 +9,7 @@
 import { createAdminClient } from './supabase/admin'
 import { executarConferencia, type ItemResumo } from './confAutomatico'
 
-import { CONFIG_PADRAO, janelaAtual, descreverDias, type ConfigAgendador, type Agendamento } from './agendadorJanela'
+import { CONFIG_PADRAO, janelaAtual, confereFeriadoNoDia, descreverDias, type ConfigAgendador, type Agendamento } from './agendadorJanela'
 export { CONFIG_PADRAO, janelaAtual, validarAgendamento, type ConfigAgendador, type Agendamento } from './agendadorJanela'
 
 interface EstadoAgendador {
@@ -93,10 +93,14 @@ export async function salvarConfig(cfg: ConfigAgendador) {
 
 // ─── Execução ─────────────────────────────────────────────────────────────────
 
-export async function rodarAgora(origem: string, referencia = new Date()) {
+/** Sem `conferirFeriados` (execução manual), vale a opção dos agendamentos do dia de referência. */
+export async function rodarAgora(origem: string, referencia = new Date(), conferirFeriados?: boolean) {
   const st = estado()
   st.ultimaTentativa = Date.now()
-  const r = await executarConferencia({ dataReferencia: referencia })
+  const r = await executarConferencia({
+    dataReferencia: referencia,
+    conferirFeriados: conferirFeriados ?? confereFeriadoNoDia(await lerConfig(), referencia),
+  })
   if (!r.executou) return r
   st.ultimaExecucao = new Date().toISOString()
   st.ultimaOrigem = origem
@@ -117,7 +121,7 @@ async function tick() {
     if (!j.dentro || !j.agendamento) return
     if (Date.now() - st.ultimaTentativa < j.agendamento.intervalo_min * 60_000) return
     console.log(`[AGENDADOR] ⏰ Conferência automática — ${j.agendamento.nome} (${j.tipo})`)
-    await rodarAgora(`agendador:${j.agendamento.nome}:${j.tipo}`, j.referencia)
+    await rodarAgora(`agendador:${j.agendamento.nome}:${j.tipo}`, j.referencia, !!j.agendamento.conferir_feriados)
   } catch (e) {
     console.error('[AGENDADOR] Erro:', (e as Error).message)
   }

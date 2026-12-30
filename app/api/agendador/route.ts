@@ -30,6 +30,7 @@ export async function PUT(req: Request) {
       hora_fim: String(a.hora_fim ?? ''),
       intervalo_min: Number(a.intervalo_min),
       repescagem_ate: String(a.repescagem_ate ?? ''),
+      conferir_feriados: a.conferir_feriados === true,
     }
   })
   for (const a of agendamentos) {

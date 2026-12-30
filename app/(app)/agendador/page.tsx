@@ -22,6 +22,7 @@ interface Agendamento {
   hora_fim: string
   intervalo_min: number
   repescagem_ate: string
+  conferir_feriados?: boolean
 }
 
 interface Config {
@@ -107,6 +108,7 @@ export default function AgendadorPage() {
     const novo: Agendamento = {
       id: `ag${Date.now()}`, nome: '', ativo: true, dias_semana: '',
       hora_inicio: '21:30', hora_fim: '23:59', intervalo_min: 10, repescagem_ate: '12:00',
+      conferir_feriados: false,
     }
     setCfg({ ...cfg, agendamentos: [...cfg.agendamentos, novo] })
   }
@@ -344,6 +346,16 @@ export default function AgendadorPage() {
                     <Input type="time" value={a.repescagem_ate} onChange={e => alterar(a.id, { repescagem_ate: e.target.value })} />
                   </div>
                 </div>
+
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer w-fit">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-blue-600"
+                    checked={!!a.conferir_feriados}
+                    onChange={e => alterar(a.id, { conferir_feriados: e.target.checked })}
+                  />
+                  Conferir também em feriados nacionais
+                </label>
               </div>
             )
           })}
@@ -367,6 +379,10 @@ export default function AgendadorPage() {
             Repescagem: se o resultado oficial não sair até o fim da janela, a plataforma continua tentando na manhã
             seguinte, da meia-noite até esse horário. Deixe vazio para desligar. Cada grupo continua respeitando o
             próprio &quot;Dias Sorteio&quot; do Agendamento de Conferência.
+          </p>
+          <p className="text-xs text-gray-400">
+            Feriados: marcado, a conferência roda normalmente quando houver sorteio no feriado; desmarcado, os grupos
+            normais são pulados nesse dia. Jogos especiais são sempre conferidos.
           </p>
         </CardContent>
       </Card>

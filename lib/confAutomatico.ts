@@ -408,7 +408,7 @@ function confState() {
 }
 
 /** Ponto único de execução (agendador interno e /api/executar): nunca roda duas ao mesmo tempo. */
-export async function executarConferencia(opts: { dataReferencia?: Date } = {}):
+export async function executarConferencia(opts: { dataReferencia?: Date; conferirFeriados?: boolean } = {}):
   Promise<{ executou: boolean; resumo: ItemResumo[] }> {
   const st = confState()
   if (st.rodando) { console.log('⏳ Conferência já em andamento — ignorando chamada.'); return { executou: false, resumo: [] } }
@@ -417,7 +417,7 @@ export async function executarConferencia(opts: { dataReferencia?: Date } = {}):
   finally { st.rodando = false }
 }
 
-export async function processarConferencia(opts: { dataReferencia?: Date } = {}): Promise<ItemResumo[]> {
+export async function processarConferencia(opts: { dataReferencia?: Date; conferirFeriados?: boolean } = {}): Promise<ItemResumo[]> {
   console.log('🚀 Iniciando conferência...')
   const ref = opts.dataReferencia ?? new Date()
   const resumo: ItemResumo[] = []
@@ -573,7 +573,7 @@ export async function processarConferencia(opts: { dataReferencia?: Date } = {})
       )
       if (!ativasHoje.length) { console.log('Sem apostas com dias_sorteio válidos para hoje.'); item('nao_e_dia'); continue }
 
-      if (isHojeFeriado(ref)) {
+      if (!opts.conferirFeriados && isHojeFeriado(ref)) {
         console.log(`⛔ Feriado nacional — conferência ignorada para "${cfg.nome_grupo}".`)
         item('feriado'); continue
       }
