@@ -54,7 +54,7 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 - **Enviar cobrança agora** (fora da renovação ou para teste): valor por cota e mensagem **🔔 normal** ou **⏰ em atraso**.
 
 ### 2.2.1 Mensagens agendadas para grupos
-- Tela **Mensagens** (admin): texto, grupos (lidos do WhatsApp), dias da semana (com data final opcional) **ou** datas
+- Tela **Mensagens** (admin): texto, grupos (só os cadastrados em `grupo_bolao`), dias da semana (com data final opcional) **ou** datas
   específicas, e um ou mais horários (Brasília). Botões: editar, pausar, enviar agora, excluir.
 - `{data}`, `{dia}` e `{hora}` no texto são trocados no momento do envio.
 - O agendador chama `enviarMensagensAgendadas()` (`lib/mensagens.ts`) a cada minuto. O índice único de

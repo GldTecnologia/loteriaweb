@@ -92,7 +92,8 @@ export default function MensagensPage() {
   const alterar = (campos: Partial<MensagemAgendada>) => setForm(f => f && { ...f, ...campos })
 
   function abrir(m: MensagemAgendada) {
-    setForm({ ...m })
+    // Só grupos ainda cadastrados em grupo_bolao
+    setForm({ ...m, grupos: (dados?.grupos ?? []).filter(g => m.grupos.some(x => x.jid === g.jid)) })
     setNovaData('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -128,10 +129,6 @@ export default function MensagensPage() {
 
   if (!dados) return <div className="text-center py-16 text-gray-400">Carregando...</div>
 
-  // Grupos do WhatsApp + os já salvos na mensagem (caso o WhatsApp esteja desconectado)
-  const opcoes = form
-    ? [...new Map([...form.grupos, ...dados.grupos].map(g => [g.jid, g])).values()].sort((a, b) => a.nome.localeCompare(b.nome))
-    : []
   const dias = new Set((form?.dias_semana ?? '').split(',').filter(Boolean))
   const titulos = new Map(dados.mensagens.map(m => [m.id, m.titulo]))
 
@@ -162,7 +159,7 @@ export default function MensagensPage() {
       {!dados.conectado && (
         <div className="flex gap-2 rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-800">
           <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-          WhatsApp desconectado: não dá para listar os grupos nem enviar. Conecte na tela WhatsApp.
+          WhatsApp desconectado: as mensagens não serão enviadas. Conecte na tela WhatsApp.
         </div>
       )}
 
@@ -195,9 +192,9 @@ export default function MensagensPage() {
 
             <div className="space-y-2">
               <Label>Grupos ({form.grupos.length} selecionado{form.grupos.length === 1 ? '' : 's'})</Label>
-              {opcoes.length === 0 && <p className="text-sm text-gray-400">Nenhum grupo encontrado.</p>}
+              {dados.grupos.length === 0 && <p className="text-sm text-gray-400">Nenhum grupo cadastrado.</p>}
               <div className="grid sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto">
-                {opcoes.map(g => {
+                {dados.grupos.map(g => {
                   const marcado = form.grupos.some(x => x.jid === g.jid)
                   return (
                     <label key={g.jid} className={`flex items-center gap-2 rounded-lg border p-2.5 text-sm cursor-pointer ${marcado ? 'border-blue-400 bg-blue-50' : 'border-gray-200'}`}>

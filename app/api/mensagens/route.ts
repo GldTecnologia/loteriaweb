@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import { ehAdmin } from '@/lib/adminServer'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { listarGrupos } from '@/lib/whatsapp'
+import { getWaStatus } from '@/lib/whatsapp'
 import { tabelaAusente } from '@/lib/mensagens'
-import { normalizarMensagem, type MensagemAgendada } from '@/lib/mensagensHorario'
+import { normalizarMensagem, type GrupoWa, type MensagemAgendada } from '@/lib/mensagensHorario'
 
 const negado = () => NextResponse.json({ erro: 'Não autorizado' }, { status: 403 })
 
@@ -14,13 +14,18 @@ export async function GET() {
     db.from('mensagens_agendadas').select('*').order('created_at', { ascending: false }),
     db.from('mensagens_envios').select('id, mensagem_id, grupo, slot, status, detalhe, created_at')
       .order('created_at', { ascending: false }).limit(30),
-    listarGrupos(),
+    db.from('grupo_bolao').select('*').order('grupo'),
   ])
+  if (grupos.error) return NextResponse.json({ erro: grupos.error.message }, { status: 500 })
+  // Só grupos cadastrados em grupo_bolao (o JID do WhatsApp fica em whatsapp_jid ou id_telegram)
+  const cadastrados: GrupoWa[] = grupos.data
+    .map(g => ({ jid: String(g.whatsapp_jid || g.id_telegram || '').trim(), nome: String(g.grupo ?? '').trim() }))
+    .filter(g => g.jid.endsWith('@g.us'))
   const error = msgs.error ?? envios.error
   if (error && !tabelaAusente(error)) return NextResponse.json({ erro: error.message }, { status: 500 })
   return NextResponse.json({
     tabelaExiste: !error, mensagens: msgs.data ?? [], envios: envios.data ?? [],
-    grupos: grupos ?? [], conectado: grupos !== null,
+    grupos: cadastrados, conectado: getWaStatus().conectado,
   })
 }
 

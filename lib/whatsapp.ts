@@ -158,23 +158,6 @@ export async function iniciarWhatsApp() {
   return sock
 }
 
-let gruposCache: { em: number; lista: { jid: string; nome: string }[] } | null = null
-
-/** Grupos de que o número participa (cache de 1 min). null = WhatsApp desconectado. */
-export async function listarGrupos(): Promise<{ jid: string; nome: string }[] | null> {
-  const sock = getSock()
-  if (!sock) return null
-  if (gruposCache && Date.now() - gruposCache.em < 60_000) return gruposCache.lista
-  try {
-    const lista = Object.values(await sock.groupFetchAllParticipating()).map(g => ({ jid: g.id, nome: g.subject }))
-    gruposCache = { em: Date.now(), lista }
-    return lista
-  } catch (e) {
-    console.warn('[WA] Falha ao listar grupos:', (e as Error).message)
-    return gruposCache?.lista ?? []
-  }
-}
-
 export async function reiniciarWhatsApp() {
   const s = wa()
   if (s.sock) {
@@ -184,7 +167,6 @@ export async function reiniciarWhatsApp() {
   s.isReady   = false
   s.qrDataUrl = null
   s.init      = false
-  gruposCache = null
   const { rm } = await import('fs/promises')
   try { await rm(getAuthPath(), { recursive: true, force: true }) } catch {}
   await iniciarWhatsApp()
