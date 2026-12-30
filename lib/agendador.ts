@@ -142,6 +142,12 @@ export function iniciarAgendador() {
     .catch(e => console.error('[LEMBRETE] Falha:', (e as Error).message))
   setInterval(lembretes, 15 * 60_000)
   setTimeout(lembretes, 60_000)
+  // Mensagens agendadas para grupos (tela /mensagens)
+  const mensagens = () => import('./mensagens')
+    .then(m => m.enviarMensagensAgendadas())
+    .catch(e => console.error('[MENSAGENS] Falha:', (e as Error).message))
+  setInterval(mensagens, 60_000)
+  setTimeout(mensagens, 20_000)
   console.log('[AGENDADOR] ✅ Agendador interno da conferência iniciado (verifica a cada 1 min).')
   setTimeout(tick, 15_000) // primeira verificação logo após subir
 }

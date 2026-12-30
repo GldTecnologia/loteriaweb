@@ -5,7 +5,7 @@ import { InstalarApp } from './InstalarApp'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard, Ticket, ListChecks,
-  MessageSquare, FileText, Settings, LogOut, Menu, X, Layers, CalendarDays, Clock, Users
+  MessageSquare, FileText, Settings, LogOut, Menu, X, Layers, CalendarDays, Clock, Users, Megaphone
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -18,6 +18,7 @@ const NAV_BASE: { href: string; label: string; icon: typeof LayoutDashboard; adm
   { href: '/boloes',        label: 'Bolões',           icon: Layers,          adminOnly: true  },
   { href: '/jogos-mensal', label: 'Ag. Conferência',  icon: CalendarDays,    adminOnly: true  },
   { href: '/agendador',    label: 'Agendador',        icon: Clock,           adminOnly: true  },
+  { href: '/mensagens',    label: 'Mensagens',        icon: Megaphone,       adminOnly: true  },
   { href: '/participantes',label: 'Participantes',    icon: Users,           adminOnly: true  },
   { href: '/jogos',        label: 'Incluir Jogos',    icon: Ticket,          adminOnly: false },
   { href: '/conferencia',  label: 'Conferência',      icon: ListChecks,      adminOnly: false, emailOnly: true },

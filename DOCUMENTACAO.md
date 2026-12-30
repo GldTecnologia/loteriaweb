@@ -53,6 +53,14 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
   - cancelar tira a cobrança do índice único, permitindo gerar outra no mesmo ciclo.
 - **Enviar cobrança agora** (fora da renovação ou para teste): valor por cota e mensagem **🔔 normal** ou **⏰ em atraso**.
 
+### 2.2.1 Mensagens agendadas para grupos
+- Tela **Mensagens** (admin): texto, grupos (lidos do WhatsApp), dias da semana (com data final opcional) **ou** datas
+  específicas, e um ou mais horários (Brasília). Botões: editar, pausar, enviar agora, excluir.
+- `{data}`, `{dia}` e `{hora}` no texto são trocados no momento do envio.
+- O agendador chama `enviarMensagensAgendadas()` (`lib/mensagens.ts`) a cada minuto. O índice único de
+  `mensagens_envios` (mensagem + grupo + horário) impede envio repetido. WhatsApp fora: tenta por 15 minutos.
+- Horários anteriores à última alteração da mensagem não disparam. Tabelas: `MIGRATION_MENSAGENS.sql`.
+
 ### 2.3 Lembretes automáticos de atraso
 - O agendador roda `enviarLembretesAtraso()` a cada 15 minutos.
 - **Regra:** cobrança mensal **pendente** há **2+ dias** recebe "⏰ … está em atraso há N dias" com o PIX.
