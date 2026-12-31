@@ -131,7 +131,7 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 ---
 
 ### 2.11 Visual das telas
-- Azul `#005CA9`, degradê `#06254B`→`#075E9F` e dourado `#FFB52E`, definidos em `app/globals.css` (`@theme`). O logotipo da CAIXA **não** é usado (só o trevo e o nome de cada loteria, em `components/ModalidadeLogo.tsx`), e o rodapé avisa que o sistema é independente.
+- Azul `#005CA9`, degradê `#06254B`→`#075E9F` e dourado `#FFB52E`, definidos em `app/globals.css` (`@theme`). O logotipo da CAIXA **não** é usado (só o trevo e o nome de cada loteria, em `components/ModalidadeLogo.tsx`).
 - **Navegação** (`components/Sidebar.tsx`): menu lateral no notebook (recolhe para só ícones; a escolha fica no `localStorage`, chave `menu_recolhido`), só ícones no tablet, barra inferior com gaveta no celular. A variante CSS `trilho:` vale quando o menu está só com ícones. Conta e saída ficam no cabeçalho (`components/layout/MenuConta.tsx`).
 - **Peças comuns** em `components/ui/pagina.tsx`: cabeçalho de página, avisos, estado vazio, carregando, interruptor, dias da semana, identificação do bolão. Cor de cada modalidade em `lib/modalidades.ts`.
 - **Tabelas:** use a classe `tabela` e `data-rotulo` em cada `<td>`; no celular cada linha vira um cartão.
