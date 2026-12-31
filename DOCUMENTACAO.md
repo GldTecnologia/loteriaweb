@@ -158,6 +158,13 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 - **Permissão no banco:** a rota só vale como barreira depois de rodar `MIGRATION_JOGOS_SERVIDOR.sql`, que impede gravar direto com a chave pública.
 - **Fontes** ficam em `app/fonts/` (Inter, Manrope e Poppins, licença OFL). Com `next/font/google` a compilação falhava de vez em quando, conforme a resposta do Google.
 
+### 2.15 Editar bolão
+
+- Botão **Editar** em `/boloes` (só admin) → `/boloes/[id]/editar`, com o mesmo formulário da criação (`components/boloes/BolaoForm.tsx`). Grava por `PATCH /api/boloes/[id]`.
+- **Com jogos registrados** ficam travados modalidade, números por jogo, jogos por participante e valor da cota: mudariam jogos já feitos e cobranças já enviadas. O servidor também recusa.
+- **Conferência:** se o bolão já foi sincronizado, mudar concurso ou descrição atualiza junto a fila (`jogos_mensal`). Depois de conferido, os dois não mudam mais.
+- O prazo das apostas não pode ser depois do sorteio.
+
 ---
 
 ## 3. Segurança
@@ -212,12 +219,13 @@ Sem migration, o código degrada sem quebrar: o mensal sem participantes segue a
 **Telas:**
 - **Participante e admin:** Dashboard, Incluir Jogos, Comprovante, Relatórios.
 - **Só login por e-mail:** Conferência.
-- **Admin:** Bolões (+ Novo, com "Apostas até"), Ag. Conferência, Agendador, Participantes, WhatsApp, Configurações (só chave PIX).
+- **Admin:** Bolões (+ Novo e Editar, com "Apostas até"), Ag. Conferência, Agendador, Participantes, WhatsApp, Configurações (só chave PIX).
 
 **APIs novas:**
 - `cobrancas`, `cobrancas-mensal`, `participantes`, `bilhete`, `agendador`;
 - `dashboard`;
 - `jogos`;
+- `boloes/[id]`;
 - `acesso/solicitar`, `acesso/verificar`, `acesso/me`, `acesso/sair`.
 
 ---
@@ -243,7 +251,6 @@ Sem migration, o código degrada sem quebrar: o mensal sem participantes segue a
 - Tela de **revisão de comprovantes** em `aguardando_revisao` (hoje só pelo banco ou pela baixa manual).
 - **Padronização visual** das telas e ajuste para celular (estimativa de 6 a 8 dias, por etapas).
 - Imagem de **renovação** no estilo bilhete (a conferência e o comprovante já estão nesse estilo).
-- Campo "Apostas até" também na **edição** de bolões já criados (hoje só na criação).
 - Bolão 22 (Mega da Virada): conferir `hora_sorteio` (está 11:00, então as apostas fecham 10:00 de 01/01).
 - Especial da Mega (MEU, 3100) está com status **I**; precisa ser **A** para ser conferido.
 - Segurança: trocar a senha root e rotacionar a `service_role` (seção 3).

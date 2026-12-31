@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { randomUUID } from 'crypto'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { emFila } from '@/lib/filaBolao'
 import { lerAcesso, COOKIE_ACESSO } from '@/lib/acessoSessao'
 import { apostasAbertas, normalizarTelefone, numerosToAposta, validarNome } from '@/lib/utils'
 import { validarChavePixAuto } from '@/lib/validarPix'
@@ -13,20 +14,6 @@ class ErroJogos extends Error {
 }
 
 const MAX_LOTE = 500
-
-// Uma gravação por vez em cada bolão: sem isso, dois envios simultâneos passariam juntos
-// pela conferência de limite e de duplicidade. Basta em memória, porque o app roda em um processo só.
-const filas = new Map<number, Promise<unknown>>()
-async function emFila<T>(bolaoId: number, tarefa: () => Promise<T>): Promise<T> {
-  const vez = (filas.get(bolaoId) ?? Promise.resolve()).then(tarefa)
-  const fim = vez.catch(() => {})
-  filas.set(bolaoId, fim)
-  try {
-    return await vez
-  } finally {
-    if (filas.get(bolaoId) === fim) filas.delete(bolaoId)
-  }
-}
 
 interface Item { participante: string; sequencia: string; chavePix: string; aposta: string }
 

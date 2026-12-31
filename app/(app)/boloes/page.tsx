@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import Link from 'next/link'
-import { Layers, Plus, CheckCircle, XCircle, Lock, RefreshCw, Ticket, Trash2 } from 'lucide-react'
+import { Layers, Plus, CheckCircle, XCircle, Lock, Pencil, RefreshCw, Ticket, Trash2 } from 'lucide-react'
 import { formatBRL, formatDate } from '@/lib/utils'
 import { isAdminEmail } from '@/lib/auth'
 import type { Bolao, StatusBolao } from '@/types'
@@ -178,6 +178,13 @@ export default function BoloesPage() {
                         </>
                       )}
                     </>
+                  )}
+                  {isAdmin && (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/boloes/${bolao.id}/editar`} aria-label={`Editar bolão ${bolao.modalidade} ${bolao.concurso}`}>
+                        <Pencil className="h-3.5 w-3.5 text-principal" />Editar
+                      </Link>
+                    </Button>
                   )}
                   {isAdmin && !confirmando && (
                     <Button

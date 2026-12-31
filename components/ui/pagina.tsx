@@ -30,6 +30,7 @@ export function PageHeader({ icone: Icone, titulo, descricao, voltar, children }
 
 const AVISOS = {
   alerta:  { classe: 'border-amber-200 bg-amber-50 text-amber-900', icone: AlertTriangle, cor: 'text-amber-600' },
+  erro:    { classe: 'border-red-200 bg-red-50 text-red-900',       icone: AlertTriangle, cor: 'text-erro' },
   sucesso: { classe: 'border-green-200 bg-green-50 text-green-900', icone: CheckCircle2,  cor: 'text-green-600' },
   info:    { classe: 'border-blue-200 bg-blue-50 text-blue-900',    icone: Info,          cor: 'text-blue-600' },
   neutro:  { classe: 'border-slate-200 bg-slate-100 text-slate-700', icone: Info,         cor: 'text-slate-500' },
