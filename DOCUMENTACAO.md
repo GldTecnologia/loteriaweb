@@ -148,6 +148,18 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 - `components/TermosModal.tsx`, aberto em `/jogos`. O aceite exige rolar até o fim e marcar a ciência; Esc e "Recusar e voltar" levam ao Dashboard.
 - O texto fica no próprio componente (sem versão). O aceite é gravado só no `sessionStorage` (`termos_bolao_aceitos`): vale por aba, **não há registro no banco nem validação no servidor**.
 
+### 2.14 Incluir jogos
+
+- **Componentes** em `components/games/`: concurso, participante, volante, lista com resumo e carregamento. O fluxo da tela fica em `app/(app)/jogos/page.tsx`.
+- **Layout:** a partir de 1280px a lista fica ao lado e acompanha a rolagem; abaixo disso vem depois do volante.
+- **Prazo:** a tela confere a cada 10 segundos e bloqueia a inclusão quando ele vence. Não há exceção para administrador.
+- **Total:** mesma regra da cobrança (`valorLote`): uma cota por participante distinto na lista, não por jogo.
+- **Gravação no servidor:** `POST /api/jogos` exige login, confere prazo, quantidade por participante, dezenas, PIX e duplicidade, e grava com a `service_role`. Um envio por vez em cada bolão. Quem entrou pelo WhatsApp grava sempre com o número confirmado no login.
+- **Permissão no banco:** a rota só vale como barreira depois de rodar `MIGRATION_JOGOS_SERVIDOR.sql`, que impede gravar direto com a chave pública.
+- **Fontes** ficam em `app/fonts/` (Inter, Manrope e Poppins, licença OFL). Com `next/font/google` a compilação falhava de vez em quando, conforme a resposta do Google.
+
+---
+
 ## 3. Segurança
 
 - **Sessão de participante assinada:** cookie `acesso` httpOnly com HMAC (`lib/acessoSessao.ts`), validado no `proxy.ts`.
@@ -159,15 +171,6 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 - **Pasta `comprovantes/`** (comprovantes reais e modelos): no `.gitignore`.
 - ⚠️ O `.env.local` **está versionado** no git (commit antigo). Não coloque segredos novos nele.
 - ⚠️ Recomendação pendente: **trocar a senha root da VPS** e **rotacionar a chave `service_role`** do Supabase (as duas circularam em conversa).
-
-### 2.14 Incluir jogos
-
-- **Componentes** em `components/games/`: concurso, participante, volante, lista com resumo e carregamento. As regras (validações, sequência, duplicidade, gravação, cobrança) seguem em `app/(app)/jogos/page.tsx`.
-- **Layout:** a partir de 1280px a lista fica ao lado e acompanha a rolagem; abaixo disso vem depois do volante.
-- **Prazo:** a tela confere a cada 10 segundos e bloqueia a inclusão quando ele vence. Não há exceção para administrador.
-- **Total:** mesma regra da cobrança (`valorLote`): uma cota por participante distinto na lista, não por jogo.
-- **Limitação conhecida:** a gravação vai do navegador direto para o Supabase. Prazo, limite e duplicidade são conferidos só na tela, não no servidor.
-- **Fontes** ficam em `app/fonts/` (Inter, Manrope e Poppins, licença OFL). Com `next/font/google` a compilação falhava de vez em quando, conforme a resposta do Google.
 
 ---
 
@@ -181,8 +184,9 @@ Rodar no **SQL Editor do Supabase**, nesta ordem. Todas podem ser executadas de 
 | `MIGRATION_AGENDADOR.sql` | `agendador_conferencia` (+ coluna `agendamentos jsonb`) | ✅ rodada |
 | `MIGRATION_MENSAL.sql` | `participantes_grupo`; colunas `nome_grupo, modalidade, participante_id, ciclo_inicio, ciclo_fim` em `cobrancas` | ✅ rodada |
 | `MIGRATION_ACESSO.sql` | `boloes.apostas_ate`, `codigos_acesso` | ✅ rodada |
+| `MIGRATION_JOGOS_SERVIDOR.sql` | retira a permissão pública de inserir em `jogos` (só depois de publicar `/api/jogos`) | ⏳ pendente |
 
-Sem migration, o código degrada sem quebrar: o cadastro de jogos salva sem telefone, e o mensal sem participantes segue a regra antiga.
+Sem migration, o código degrada sem quebrar: o mensal sem participantes segue a regra antiga.
 
 ---
 
@@ -212,6 +216,7 @@ Sem migration, o código degrada sem quebrar: o cadastro de jogos salva sem tele
 **APIs novas:**
 - `cobrancas`, `cobrancas-mensal`, `participantes`, `bilhete`, `agendador`;
 - `dashboard`;
+- `jogos`;
 - `acesso/solicitar`, `acesso/verificar`, `acesso/me`, `acesso/sair`.
 
 ---

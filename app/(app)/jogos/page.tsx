@@ -16,19 +16,12 @@ import { Lock, Ticket } from 'lucide-react'
 import { Aviso, PageHeader, Vazio } from '@/components/ui/pagina'
 import { corModalidade } from '@/lib/modalidades'
 import { TermosModal } from '@/components/TermosModal'
-import { pad3, numerosToAposta, normalizarTelefone, apostasAbertas } from '@/lib/utils'
+import { pad3, numerosToAposta, normalizarTelefone, apostasAbertas, validarNome } from '@/lib/utils'
 import { MODALIDADE_CONFIG } from '@/types'
 import type { Bolao, Modalidade, JogoStaging } from '@/types'
 import Link from 'next/link'
 import { v4 as uuidv4 } from 'uuid'
 import { validarChavePixAuto, detectarTipoPix } from '@/lib/validarPix'
-
-function validarNome(nome: string): { valido: boolean; erro?: string } {
-  const partes = nome.trim().split(/\s+/).filter(p => p.length >= 2)
-  if (nome.trim().length === 0) return { valido: false }
-  if (partes.length < 2) return { valido: false, erro: 'Informe nome e sobrenome' }
-  return { valido: true }
-}
 
 function JogosPageContent() {
   const router = useRouter()
@@ -266,98 +259,28 @@ function JogosPageContent() {
     if (!bolaoAtivo) return
     const telefoneNorm = normalizarTelefone(telefone)
     if (!telefoneNorm) { toast('Informe o WhatsApp com DDD (ex: 11999999999)', 'error'); return }
-    const qtdJogosMax = bolaoAtivo.qtd_jogos ?? 99
     setSalvando(true)
 
     try {
-      const supabase = createClient()
-
-      const participantesNoStaging = [...new Set(staging.map(j => j.participante))]
-      const { data: jogosExistentes } = await supabase
-        .from('jogos')
-        .select('participante')
-        .eq('bolao_id', bolaoAtivo.id)
-        .in('participante', participantesNoStaging)
-
-      const faltando: string[] = []
-      for (const p of participantesNoStaging) {
-        const savedCount = jogosExistentes?.filter(j =>
-          j.participante.toLowerCase() === p.toLowerCase()
-        ).length ?? 0
-        const stagingCount = staging.filter(j =>
-          j.participante.toLowerCase() === p.toLowerCase()
-        ).length
-        const total = savedCount + stagingCount
-        if (total < qtdJogosMax) {
-          faltando.push(`${p} (${total}/${qtdJogosMax})`)
-        }
-      }
-
-      if (faltando.length > 0) {
-        toast(
-          `Jogo(s) incompletos — faltam jogos: ${faltando.join(' · ')}`,
-          'error'
-        )
-        setSalvando(false)
-        return
-      }
-
-      const apostasNoStaging = staging.map(j => numerosToAposta(j.numeros))
-      const { data: duplicadosFinal } = await supabase
-        .from('jogos')
-        .select('participante, aposta')
-        .eq('bolao_id', bolaoAtivo.id)
-        .in('aposta', apostasNoStaging)
-
-      if (duplicadosFinal && duplicadosFinal.length > 0) {
-        const msgs = duplicadosFinal.map(d => `[${d.aposta}] → ${d.participante}`)
-        toast(`Jogo(s) já registrado(s) por outro usuário: ${msgs.join(' · ')}`, 'error')
-        setSalvando(false)
-        return
-      }
-
-      const { data: { user } } = await supabase.auth.getUser()
-
-      const codigoAuth = uuidv4()
-      const registros = staging.map(j => ({
-        bolao_id: bolaoAtivo.id,
-        modalidade: bolaoAtivo.modalidade,
-        user_id: user?.id || null,
-        participante: j.participante,
-        sequencia: j.sequencia,
-        aposta: numerosToAposta(j.numeros),
-        quantidade: j.quantidade,
-        chave_pix: j.chavePix || null,
-        telefone: telefoneNorm,
-        codigo_autenticacao: codigoAuth,
-        status_pagamento: 'pendente' as const,
-        data: new Date().toISOString(),
-      }))
-
-      let { data: inserted, error } = await supabase
-        .from('jogos')
-        .insert(registros)
-        .select('id')
-
-      // Banco ainda sem a coluna telefone (MIGRATION_PAGAMENTO.sql não rodada):
-      // salva sem telefone para não travar o cadastro; o robô fica desligado.
-      let roboAtivo = true
-      if (error && /telefone/i.test(error.message)) {
-        console.warn('[jogos] coluna telefone ausente — rode MIGRATION_PAGAMENTO.sql')
-        roboAtivo = false
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const semTelefone = registros.map(({ telefone, ...r }) => r)
-        ;({ data: inserted, error } = await supabase.from('jogos').insert(semTelefone).select('id'))
-      }
-
-      if (error) throw error
+      // Prazo, limite, duplicidade e gravação ficam no servidor
+      const res = await fetch('/api/jogos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bolao_id: bolaoAtivo.id,
+          telefone: telefoneNorm,
+          jogos: staging.map(({ participante, sequencia, chavePix, numeros }) => ({ participante, sequencia, chavePix, numeros })),
+        }),
+      })
+      const salvo = await res.json().catch(() => null)
+      if (!res.ok || !salvo?.ok) throw new Error(salvo?.erro || 'Erro ao salvar jogos')
 
       // Robô de pagamento: cria a cobrança e chama o participante no WhatsApp
-      if (roboAtivo) try {
+      try {
         const r = await fetch('/api/cobrancas', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ codigo_autenticacao: codigoAuth }),
+          body: JSON.stringify({ codigo_autenticacao: salvo.codigo_autenticacao }),
         })
         const j = await r.json()
         if (!r.ok || !j.ok) console.warn('[cobrancas]', j.erro)
@@ -375,9 +298,7 @@ function JogosPageContent() {
       setJogosSalvosParticipante(0)
       setNextSeq('001')
 
-      if (inserted && inserted[0]) {
-        router.push(`/comprovante/${inserted[0].id}`)
-      }
+      router.push(`/comprovante/${salvo.id}`)
     } catch (err: unknown) {
       toast((err as Error).message || 'Erro ao salvar jogos', 'error')
     } finally {

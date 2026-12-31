@@ -84,3 +84,11 @@ export function apostasAbertas(b: { status?: string; apostas_ate?: string | null
 export function formatarPrazo(d: Date): string {
   return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às')
 }
+
+/** Nome do participante: exige nome e sobrenome. */
+export function validarNome(nome: string): { valido: boolean; erro?: string } {
+  const partes = nome.trim().split(/\s+/).filter(p => p.length >= 2)
+  if (nome.trim().length === 0) return { valido: false }
+  if (partes.length < 2) return { valido: false, erro: 'Informe nome e sobrenome' }
+  return { valido: true }
+}
