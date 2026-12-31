@@ -126,7 +126,7 @@ export default function LoginPage() {
       <div className="flex flex-1 items-start justify-center px-4 py-8 sm:py-14 lg:items-center lg:p-8">
         <div className="w-full max-w-[460px] rounded-[20px] border border-[#E2E8F0] bg-white p-6 shadow-[0_8px_30px_rgba(6,37,75,0.06)] min-[400px]:p-8 [&_input]:h-[46px]">
           <h2 className="mb-1 text-xl font-semibold tracking-tight text-slate-900">Entrar</h2>
-          <p className="mb-5 text-sm text-slate-500">Participantes entram pelo WhatsApp.</p>
+          <p className="mb-5 text-sm text-slate-500">{mode === 'login' ? 'Acesse sua conta para continuar' : 'Participantes entram pelo WhatsApp.'}</p>
           <Segmentado
             className="mb-6"
             rotulo="Forma de acesso"
