@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Play, FastForward, RotateCcw, Check } from 'lucide-react'
+import { Play, RotateCcw, Check } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Globo, FISICA, type FaseGlobo } from '@/lib/simulador/globo'
-import { ALTURA, LARGURA, COR_BOLA, corTexto, criarSprites, desenhar } from '@/lib/simulador/desenho'
+import { ALTURA, LARGURA, COR_BOLA, corTexto, criarSprites, desenhar, zoomMaximo } from '@/lib/simulador/desenho'
 import { cn, pad2 } from '@/lib/utils'
 import type { Modalidade } from '@/types'
 
@@ -27,8 +27,8 @@ const DESACELERA = 3   // segundos em que o globo segue ligado, até a última b
 export function SorteioGlobo({ aberto, onFechar, ...resto }: Props) {
   return (
     <Dialog open={aberto} onOpenChange={v => { if (!v) onFechar() }}>
-      <DialogContent className="max-w-xl p-4 sm:p-6" aria-describedby={undefined}>
-        <DialogHeader className="mb-3 pr-8">
+      <DialogContent className="max-w-3xl p-3 sm:p-5" aria-describedby={undefined}>
+        <DialogHeader className="mb-2 pr-8">
           <DialogTitle>Sortear no globo</DialogTitle>
         </DialogHeader>
         <Sorteio {...resto} />
@@ -70,7 +70,7 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
 
     globoRef.current = new Globo(modalidade, dezenas)
     const sprites = criarSprites(globoRef.current.bolas.length)
-    let anterior = performance.now(), credito = 0, ritmo = RITMO.natural, chave = '', raf = 0
+    let anterior = performance.now(), credito = 0, ritmo = RITMO.natural, zoom = 1, chave = '', raf = 0
 
     const tique = (agora: number) => {
       const g = globoRef.current!
@@ -82,7 +82,10 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
         credito--
         if (!terminou(g)) g.passo()
       }
-      desenhar(ctx, g, sprites, cor)
+      // Mostra os repositórios até as bolas entrarem; depois aproxima do globo
+      const alvo = g.fase === 'pronto' || g.fase === 'carregando' ? 1 : zoomMaximo(dezenas)
+      zoom += (alvo - zoom) * Math.min(1, passou * 3)
+      desenhar(ctx, g, sprites, cor, zoom)
       const q = lerQuadro(g)
       const nova = `${q.fase}|${q.resultado.length}`
       if (nova !== chave) { chave = nova; setQuadro(q) }
@@ -98,15 +101,7 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
     globoRef.current = g
   }
 
-  function pular() {
-    const g = globoRef.current
-    if (!g) return
-    if (!g.acionado) g.acionar()
-    while (!terminou(g)) g.passo()
-  }
-
   const { fase, resultado } = quadro
-  const rodando = fase !== 'pronto' && fase !== 'concluido'
   const situacao = {
     pronto: 'Bolas nos repositórios, em sequência',
     carregando: 'Bolas entrando no globo',
@@ -124,7 +119,7 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
         role="img"
         aria-label={`Globo simulado da ${modalidade}`}
         className="block mx-auto w-auto max-w-full rounded-xl"
-        style={{ aspectRatio: `${LARGURA} / ${ALTURA}`, maxHeight: '46vh' }}
+        style={{ aspectRatio: `${LARGURA} / ${ALTURA}`, maxHeight: 'max(46dvh, calc(90dvh - 210px))' }}
       />
 
       <p className="text-center text-sm font-medium text-gray-700">{situacao}</p>
@@ -144,15 +139,10 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
         })}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 min-h-10">
         {fase === 'pronto' && (
           <Button type="button" className="flex-1 text-white hover:opacity-90" style={{ background: cor }} onClick={sortear}>
             <Play className="h-4 w-4" />Acionar o globo
-          </Button>
-        )}
-        {(fase === 'pronto' || rodando) && (
-          <Button type="button" variant="outline" className={rodando ? 'flex-1' : ''} onClick={pular}>
-            <FastForward className="h-4 w-4" />Ir direto ao resultado
           </Button>
         )}
         {fase === 'concluido' && (<>

@@ -6,7 +6,14 @@ export const ALTURA = 740
 
 const CX = 300, CY = 436, K = 520                 // centro do globo e pixels por metro
 const R = FISICA.raioGlobo, RB = FISICA.raioBola
-const TRILHO_1 = 646, TRILHO_2 = 700, FIM_RAMPA = 548, PASSO = 27
+const TRILHO_1 = 646, TRILHO_2 = 700, PASSO = 27
+const BASE_VISTA = 738                           // a câmera aproxima a partir da base do quadro
+
+/** Metade da largura do recipiente, conforme a quantidade de bolas. */
+const meiaLargura = (dezenas: number) => Math.max(150, (dezenas - 1) * PASSO / 2 + 20)
+
+/** Aproximação máxima que ainda mostra o globo e o recipiente inteiros. */
+export const zoomMaximo = (dezenas: number) => Math.min(ALTURA / 470, LARGURA / (2 * meiaLargura(dezenas) + 24))
 
 // Cor pela terminação do número, como a CAIXA descreve nas regras dos sorteios
 export const COR_BOLA = ['#f3f3ef', '#d3202b', '#f6c915', '#1c9648', '#7a4a2b', '#1f5fc4', '#f17fb1', '#1f2023', '#8d949c', '#f0801c']
@@ -73,19 +80,19 @@ const bolaNoGlobo = (c: CanvasRenderingContext2D, sp: Sprites, b: Bola) => {
 }
 
 /** Caminho da bola depois de sair: tubo → rampa → recipiente, na ordem de extração. */
-function caminhoFora(t: number, destino: number): { x: number; y: number; giro: number } {
+function caminhoFora(t: number, destino: number, fimRampa: number): { x: number; y: number; giro: number } {
   const r = RB * K, y0 = CY + (R + RB) * K, y1 = TRILHO_1 - r, y2 = TRILHO_2 - r
   if (t < 0.18) return { x: CX, y: y0 + (y1 - y0) * (t / 0.18) ** 2, giro: 0 }
   t -= 0.18
-  const rampa = FIM_RAMPA - CX, tRampa = 0.8
+  const rampa = fimRampa - CX, tRampa = 0.8
   if (t < tRampa) {
     const d = rampa * (t / tRampa) ** 1.5
     return { x: CX + d, y: y1 + 10 * d / rampa, giro: d / r }
   }
   t -= tRampa
-  if (t < 0.15) return { x: FIM_RAMPA + 12 * t / 0.15, y: y1 + 10 + (y2 - y1 - 10) * (t / 0.15) ** 2, giro: rampa / r }
+  if (t < 0.15) return { x: fimRampa + 12 * t / 0.15, y: y1 + 10 + (y2 - y1 - 10) * (t / 0.15) ** 2, giro: rampa / r }
   t -= 0.15
-  const x = Math.max(destino, FIM_RAMPA + 12 - 380 * t)
+  const x = Math.max(destino, fimRampa + 12 - 380 * t)
   return { x, y: y2, giro: (x - destino) / r }     // termina com o número em pé
 }
 
@@ -112,18 +119,22 @@ function pas(c: CanvasRenderingContext2D, g: Globo, conjunto: 1 | -1) {
   }
 }
 
-export function desenhar(c: CanvasRenderingContext2D, g: Globo, sp: Sprites, cor: string) {
+export function desenhar(c: CanvasRenderingContext2D, g: Globo, sp: Sprites, cor: string, zoom = 1) {
   const RP = R * K
+  const parede = CX + meiaLargura(g.dezenas), fimRampa = parede - 28
   // Fundo de estúdio
   const fundo = c.createRadialGradient(CX, CY - 40, 40, CX, CY, 560)
   fundo.addColorStop(0, '#27405f'); fundo.addColorStop(.55, '#13233a'); fundo.addColorStop(1, '#0a1424')
   c.fillStyle = fundo; c.fillRect(0, 0, LARGURA, ALTURA)
 
+  c.save()
+  c.translate(CX, BASE_VISTA); c.scale(zoom, zoom); c.translate(-CX, -BASE_VISTA)
+
   // Suporte
   c.fillStyle = '#0c1a2c'
   c.beginPath(); c.moveTo(CX - 190, 628); c.lineTo(CX - 168, CY); c.lineTo(CX - 146, CY); c.lineTo(CX - 150, 628); c.fill()
   c.beginPath(); c.moveTo(CX + 190, 628); c.lineTo(CX + 168, CY); c.lineTo(CX + 146, CY); c.lineTo(CX + 150, 628); c.fill()
-  c.fillStyle = cor; c.fillRect(CX - 200, 626, 400, 5)
+  c.fillStyle = cor; c.fillRect(CX - 192, 626, 384, 5)
 
   // Repositórios
   const topo = 14
@@ -161,21 +172,23 @@ export function desenhar(c: CanvasRenderingContext2D, g: Globo, sp: Sprites, cor
   const yFundo = CY + RP
   c.fillStyle = 'rgba(200,228,250,.14)'; c.fillRect(CX - 16, yFundo - 3, 32, 32)
   c.strokeStyle = 'rgba(215,238,255,.6)'; c.lineWidth = 1.5
-  c.beginPath(); c.moveTo(CX - 16, yFundo - 3); c.lineTo(CX - 16, TRILHO_1); c.lineTo(FIM_RAMPA, TRILHO_1 + 10)
+  c.beginPath(); c.moveTo(CX - 16, yFundo - 3); c.lineTo(CX - 16, TRILHO_1); c.lineTo(fimRampa, TRILHO_1 + 10)
   c.moveTo(CX + 16, yFundo - 3); c.lineTo(CX + 16, yFundo + 26); c.stroke()
   if (!g.saidaAberta) { c.fillStyle = '#dfe8f0'; c.fillRect(CX - 16, yFundo - 2, 32, 4) }
   const inicio = CX - (g.dezenas - 1) * PASSO / 2
-  c.fillStyle = 'rgba(255,255,255,.10)'; c.fillRect(inicio - 16, TRILHO_2 - 30, FIM_RAMPA + 28 - inicio + 16, 30)
+  c.fillStyle = 'rgba(255,255,255,.10)'; c.fillRect(inicio - 16, TRILHO_2 - 30, parede - inicio + 16, 30)
   c.strokeStyle = 'rgba(215,238,255,.6)'
-  c.beginPath(); c.moveTo(inicio - 16, TRILHO_2 - 30); c.lineTo(inicio - 16, TRILHO_2); c.lineTo(FIM_RAMPA + 28, TRILHO_2); c.lineTo(FIM_RAMPA + 28, TRILHO_1 - 14); c.stroke()
+  c.beginPath(); c.moveTo(inicio - 16, TRILHO_2 - 30); c.lineTo(inicio - 16, TRILHO_2); c.lineTo(parede, TRILHO_2); c.lineTo(parede, TRILHO_1 - 6); c.stroke()
 
   for (const b of g.bolas) if (b.estado === 'saida') bolaNoGlobo(c, sp, b)
   for (const b of g.bolas) {
     if (b.estado !== 'fora') continue
-    const { x, y, giro } = caminhoFora(g.tempo - b.saiuEm, inicio + g.resultado.indexOf(b.n) * PASSO)
+    const { x, y, giro } = caminhoFora(g.tempo - b.saiuEm, inicio + g.resultado.indexOf(b.n) * PASSO, fimRampa)
     const co = Math.cos(giro), si = Math.sin(giro)
     esfera(c, sp, b.n, x, y, RB * K, [co, 0, si, 0, 1, 0, -si, 0, co])
   }
+
+  c.restore()
 
   c.fillStyle = 'rgba(210,226,242,.75)'; c.font = '500 13px system-ui, sans-serif'
   c.textAlign = 'center'; c.textBaseline = 'middle'
