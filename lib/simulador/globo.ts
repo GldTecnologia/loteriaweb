@@ -127,8 +127,6 @@ export class Globo {
     if (this.carregadoEm < 0) return 'carregando'
     return this.resultado.length === 0 && !this.saidaAberta ? 'embaralhando' : 'extraindo'
   }
-  /** Segundos até a saída abrir de novo (0 = já aberta, esperando a bola cair). */
-  get faltam() { return this.saidaAberta ? 0 : Math.max(0, this.proximaAbertura - this.tempo) }
 
   acionar() { this.acionado = true }
 

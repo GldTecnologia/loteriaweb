@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Play, FastForward, RotateCcw, Check } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Globo, FISICA, type FaseGlobo } from '@/lib/simulador/globo'
 import { ALTURA, LARGURA, COR_BOLA, corTexto, criarSprites, desenhar } from '@/lib/simulador/desenho'
@@ -18,19 +18,18 @@ interface Props {
   onUsar: (numeros: number[]) => void
 }
 
-const VELOCIDADES = [{ v: 1, rotulo: 'Tempo real' }, { v: 4, rotulo: '4× mais rápido' }]
+// Ritmo da exibição (vezes o tempo real). A física é a mesma: só a espera do embaralhamento passa mais rápido.
+const RITMO = { natural: 1.5, espera: 5 }
+const SAIDA_VISIVEL = 1.4   // segundos simulados em que se acompanha a bola saindo e descendo a rampa
 const DESACELERA = 3   // segundos em que o globo segue ligado, até a última bola parar no recipiente
 
 /** Gera os números do jogo com um sorteio simulado no globo da modalidade do bolão. */
 export function SorteioGlobo({ aberto, onFechar, ...resto }: Props) {
   return (
     <Dialog open={aberto} onOpenChange={v => { if (!v) onFechar() }}>
-      <DialogContent className="max-w-xl p-4 sm:p-6">
+      <DialogContent className="max-w-xl p-4 sm:p-6" aria-describedby={undefined}>
         <DialogHeader className="mb-3 pr-8">
           <DialogTitle>Sortear no globo</DialogTitle>
-          <DialogDescription>
-            {resto.modalidade}: {resto.dezenas} números. É uma simulação e não aumenta a chance de ganhar.
-          </DialogDescription>
         </DialogHeader>
         <Sorteio {...resto} />
       </DialogContent>
@@ -38,18 +37,27 @@ export function SorteioGlobo({ aberto, onFechar, ...resto }: Props) {
   )
 }
 
-interface Quadro { fase: FaseGlobo; resultado: number[]; faltam: number }
+interface Quadro { fase: FaseGlobo; resultado: number[] }
 
 function lerQuadro(g: Globo): Quadro {
-  return { fase: g.fase, resultado: [...g.resultado], faltam: Math.ceil(g.faltam) }
+  return { fase: g.fase, resultado: [...g.resultado] }
+}
+
+function ultimaBola(g: Globo) {
+  const n = g.resultado[g.resultado.length - 1]
+  return g.bolas.find(b => b.n === n)
+}
+
+function ritmoAlvo(g: Globo): number {
+  if (g.fase === 'carregando' || g.fase === 'concluido' || g.saidaAberta) return RITMO.natural
+  const ultima = ultimaBola(g)
+  return ultima && g.tempo - ultima.saiuEm < SAIDA_VISIVEL ? RITMO.natural : RITMO.espera
 }
 
 function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'onFechar'>) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const globoRef = useRef<Globo | null>(null)
-  const velocidadeRef = useRef(1)
-  const [velocidade, setVelocidade] = useState(1)
-  const [quadro, setQuadro] = useState<Quadro>({ fase: 'pronto', resultado: [], faltam: 0 })
+  const [quadro, setQuadro] = useState<Quadro>({ fase: 'pronto', resultado: [] })
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -62,11 +70,13 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
 
     globoRef.current = new Globo(modalidade, dezenas)
     const sprites = criarSprites(globoRef.current.bolas.length)
-    let anterior = performance.now(), credito = 0, chave = '', raf = 0
+    let anterior = performance.now(), credito = 0, ritmo = RITMO.natural, chave = '', raf = 0
 
     const tique = (agora: number) => {
       const g = globoRef.current!
-      credito += Math.min(0.1, Math.max(0, agora - anterior) / 1000) * velocidadeRef.current / FISICA.dt
+      const passou = Math.min(0.1, Math.max(0, agora - anterior) / 1000)
+      ritmo += (ritmoAlvo(g) - ritmo) * Math.min(1, passou * 10)     // transição suave
+      credito += passou * ritmo / FISICA.dt
       anterior = agora
       while (credito >= 1) {
         credito--
@@ -74,7 +84,7 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
       }
       desenhar(ctx, g, sprites, cor)
       const q = lerQuadro(g)
-      const nova = `${q.fase}|${q.resultado.length}|${q.faltam}`
+      const nova = `${q.fase}|${q.resultado.length}`
       if (nova !== chave) { chave = nova; setQuadro(q) }
       raf = requestAnimationFrame(tique)
     }
@@ -95,13 +105,13 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
     while (!terminou(g)) g.passo()
   }
 
-  const { fase, resultado, faltam } = quadro
+  const { fase, resultado } = quadro
   const rodando = fase !== 'pronto' && fase !== 'concluido'
   const situacao = {
     pronto: 'Bolas nos repositórios, em sequência',
     carregando: 'Bolas entrando no globo',
-    embaralhando: `Embaralhando, primeira bola em ${faltam} s`,
-    extraindo: faltam > 0 ? `${resultado.length + 1}ª bola em ${faltam} s` : `Saída aberta para a ${resultado.length + 1}ª bola`,
+    embaralhando: 'Embaralhando as bolas',
+    extraindo: `Sorteando a ${resultado.length + 1}ª bola`,
     concluido: 'Sorteio concluído',
   }[fase]
 
@@ -117,22 +127,7 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
         style={{ aspectRatio: `${LARGURA} / ${ALTURA}`, maxHeight: '46vh' }}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="font-medium text-gray-700 tabular-nums">{situacao}</span>
-        <div className="flex rounded-lg border border-gray-300 overflow-hidden" role="group" aria-label="Velocidade">
-          {VELOCIDADES.map(({ v, rotulo }) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={velocidade === v}
-              onClick={() => { velocidadeRef.current = v; setVelocidade(v) }}
-              className={cn('px-2.5 py-1.5 text-xs font-semibold', velocidade === v ? 'bg-gray-800 text-white' : 'bg-white text-gray-600 hover:bg-gray-50')}
-            >
-              {rotulo}
-            </button>
-          ))}
-        </div>
-      </div>
+      <p className="text-center text-sm font-medium text-gray-700">{situacao}</p>
 
       <div className="flex flex-wrap justify-center gap-1.5 min-h-9" aria-live="polite" aria-label="Números na ordem de saída">
         {Array.from({ length: dezenas }, (_, i) => {
@@ -175,6 +170,6 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
 
 function terminou(g: Globo): boolean {
   if (!g.concluido) return false
-  const ultima = g.bolas.find(b => b.n === g.resultado[g.resultado.length - 1])
+  const ultima = ultimaBola(g)
   return !!ultima && g.tempo - ultima.saiuEm >= DESACELERA
 }
