@@ -408,9 +408,7 @@ function JogosPageContent() {
 
   return (
     <>
-    {mostrarTermos && (
-      <TermosModal onAceitar={handleAceitarTermos} onRecusar={handleRecusarTermos} />
-    )}
+    <TermosModal aberto={mostrarTermos} onAceitar={handleAceitarTermos} onRecusar={handleRecusarTermos} />
     <SorteioGlobo
       aberto={globoAberto}
       onFechar={() => setGloboAberto(false)}

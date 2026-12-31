@@ -144,6 +144,10 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 - **Situação do concurso é calculada**, não gravada: status do bolão, prazo, resultado publicado pela CAIXA (consultado só depois do horário do sorteio, com cache) e última conferência.
 - **Limites dos dados atuais:** a conferência de cada bolão só é conhecida pela *última* execução (`ultimo_resumo`) e o envio do resultado ao grupo não é registrado; nesses casos a linha do tempo mostra "Não disponível". Não existe status "cancelado".
 
+### 2.13 Termos de participação
+- `components/TermosModal.tsx`, aberto em `/jogos`. O aceite exige rolar até o fim e marcar a ciência; Esc e "Recusar e voltar" levam ao Dashboard.
+- O texto fica no próprio componente (sem versão). O aceite é gravado só no `sessionStorage` (`termos_bolao_aceitos`): vale por aba, **não há registro no banco nem validação no servidor**.
+
 ## 3. Segurança
 
 - **Sessão de participante assinada:** cookie `acesso` httpOnly com HMAC (`lib/acessoSessao.ts`), validado no `proxy.ts`.

@@ -1,11 +1,13 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { AlertTriangle, Check, ChevronDown } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
+import { AlertCircle, ArrowLeft, BookOpen, CheckCircle2, ChevronsDown, CircleCheck, FileCheck, Info, LoaderCircle, ShieldCheck } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 interface TermosModalProps {
-  onAceitar: () => void
+  aberto: boolean
+  onAceitar: () => void | Promise<void>
   onRecusar: () => void
 }
 
@@ -22,111 +24,202 @@ const ITENS = [
   'Em caso de divergência, prevalecerão sempre as informações constantes no comprovante oficial da aposta emitido pela Caixa, nos registros do bolão e nos comprovantes de pagamento apresentados.',
 ]
 
-export function TermosModal({ onAceitar, onRecusar }: TermosModalProps) {
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const [leuTudo, setLeuTudo] = useState(false)
+/** Percentual real da rolagem. `leu` continua verdadeiro mesmo que a pessoa volte ao início. */
+function useLeitura() {
+  const areaRef = useRef<HTMLDivElement>(null)
+  const [progresso, setProgresso] = useState(0)
+  const [leu, setLeu] = useState(false)
 
-  function handleScroll() {
-    const el = scrollRef.current
-    if (!el || leuTudo) return
-    // considera "chegou ao final" com tolerância de 12px
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 12) {
-      setLeuTudo(true)
+  const medir = useCallback(() => {
+    const el = areaRef.current
+    if (!el || !el.clientHeight) return
+    const total = el.scrollHeight - el.clientHeight
+    const fim = total - el.scrollTop <= 4   // também cobre o documento inteiro visível
+    setProgresso(fim ? 100 : Math.min(99, Math.max(0, Math.floor((el.scrollTop / total) * 100))))
+    if (fim) setLeu(true)
+  }, [])
+
+  // Recalcula quando a janela ou o texto mudam de tamanho (girar o celular, fonte carregada)
+  useEffect(() => {
+    const el = areaRef.current
+    if (!el) return
+    const obs = new ResizeObserver(medir)
+    obs.observe(el)
+    if (el.firstElementChild) obs.observe(el.firstElementChild)
+    return () => obs.disconnect()
+  }, [medir])
+
+  return { areaRef, progresso: leu ? 100 : progresso, leu, medir }
+}
+
+function Documento() {
+  return (
+    <div className="space-y-5">
+      <section className="rounded-[10px] border border-slate-200 bg-slate-100 p-4">
+        <h3 className="mb-1.5 flex items-center gap-2 font-titulo text-base font-bold text-slate-900">
+          <Info className="h-5 w-5 shrink-0 text-principal" aria-hidden />Organização independente
+        </h3>
+        <p>
+          Este bolão é organizado de forma independente e{' '}
+          <strong>não possui vínculo, parceria, patrocínio ou administração com a Caixa Loterias</strong>{' '}
+          ou qualquer outra entidade responsável pelas loterias oficiais.
+        </p>
+      </section>
+      <p>
+        As apostas registradas neste sistema possuem caráter exclusivamente organizacional entre os
+        participantes do grupo. A propriedade das apostas e o recebimento de eventuais prêmios estão
+        vinculados ao comprovante oficial emitido pela lotérica ou pelos canais oficiais da Caixa.
+      </p>
+      <section className="space-y-4">
+        <h3 className="font-titulo text-base font-bold text-slate-900">Condições de participação</h3>
+        <p className="font-semibold text-slate-900">Ao participar deste bolão, você declara estar ciente de que:</p>
+        <ol className="space-y-4">
+          {ITENS.map((item, i) => (
+            <li key={i} className="flex items-start gap-3">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#EAF4FC] text-[13px] font-semibold tabular-nums text-principal">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+              <span className="min-w-0 flex-1">{item}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <p className="font-semibold text-slate-900">
+        Ao prosseguir, você confirma que leu, compreendeu e concorda com as regras de participação
+        deste bolão.
+      </p>
+    </div>
+  )
+}
+
+/** Montado a cada abertura: leitura e ciência sempre começam do zero. */
+function Conteudo({ onAceitar, onRecusar, enviando, setEnviando }: Omit<TermosModalProps, 'aberto'> & {
+  enviando: boolean; setEnviando: (v: boolean) => void
+}) {
+  const { areaRef, progresso, leu, medir } = useLeitura()
+  const [ciente, setCiente] = useState(false)
+  const [erro, setErro] = useState(false)
+  const enviandoRef = useRef(false)
+
+  async function aceitar() {
+    if (!leu || !ciente || enviandoRef.current) return
+    enviandoRef.current = true
+    setEnviando(true)
+    setErro(false)
+    try {
+      await onAceitar()
+    } catch {
+      setErro(true)
+    } finally {
+      enviandoRef.current = false
+      setEnviando(false)
     }
   }
 
-  function scrollParaBaixo() {
-    scrollRef.current?.scrollBy({ top: 300, behavior: 'smooth' })
-  }
+  const botao = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm">
-      <div className="bg-white w-full sm:max-w-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[95dvh] sm:max-h-[90dvh] rounded-t-2xl">
-
-        {/* Cabeçalho */}
-        <div className="flex items-start gap-3 px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-200 shrink-0">
-          <div className="w-10 h-10 rounded-xl bg-yellow-50 border border-yellow-200 flex items-center justify-center shrink-0">
-            <AlertTriangle className="h-5 w-5 text-yellow-600" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">Aviso Importante</h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Role até o final para habilitar o aceite
-            </p>
-          </div>
-          {/* Indicador de progresso */}
-          {leuTudo ? (
-            <span className="shrink-0 text-xs font-bold text-green-600 bg-green-50 border border-green-200 rounded-full px-2.5 py-1">
-              Lido
-            </span>
-          ) : (
-            <span className="shrink-0 text-xs font-bold text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-full px-2.5 py-1">
-              Role até o fim
-            </span>
-          )}
+    <>
+      <header className="flex shrink-0 items-center gap-3 border-b-[3px] border-destaque bg-[linear-gradient(110deg,#06254B_0%,#075E9F_100%)] p-4 text-white sm:gap-4 sm:p-6">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/10 text-destaque"><FileCheck className="h-[26px] w-[26px]" aria-hidden /></span>
+        <div className="min-w-0 flex-1">
+          <Dialog.Title className="font-titulo text-xl font-bold leading-tight sm:text-[22px]">Termos e condições</Dialog.Title>
+          <Dialog.Description className="mt-0.5 text-[13px] text-blue-100">Participação em bolões</Dialog.Description>
         </div>
+        <ShieldCheck className="h-6 w-6 shrink-0 text-destaque" aria-hidden />
+      </header>
 
-        {/* Conteúdo rolável */}
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          className="overflow-y-auto flex-1 px-5 py-4 sm:px-6 sm:py-5 text-sm text-slate-700 space-y-4 leading-relaxed"
-        >
-          <p>
-            Este bolão é organizado de forma independente e{' '}
-            <strong>não possui vínculo, parceria, patrocínio ou administração com a Caixa Loterias</strong>{' '}
-            ou qualquer outra entidade responsável pelas loterias oficiais.
-          </p>
-          <p>
-            As apostas registradas neste sistema possuem caráter exclusivamente organizacional entre os
-            participantes do grupo. A propriedade das apostas e o recebimento de eventuais prêmios estão
-            vinculados ao comprovante oficial emitido pela lotérica ou pelos canais oficiais da Caixa.
-          </p>
-          <p className="font-semibold text-slate-900">
-            Ao participar deste bolão, você declara estar ciente de que:
-          </p>
-          <ul className="space-y-2.5 pl-1">
-            {ITENS.map((item, i) => (
-              <li key={i} className="flex gap-2.5">
-                <span className="mt-0.5 shrink-0 w-5 h-5 rounded-full bg-yellow-100 border border-yellow-300 text-yellow-700 text-xs font-bold flex items-center justify-center">
-                  {i + 1}
-                </span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="font-semibold text-slate-900 pt-1">
-            Ao prosseguir, você confirma que leu, compreendeu e concorda com as regras de participação
-            deste bolão.
-          </p>
+      <div className="shrink-0 border-b border-slate-200 px-4 py-3 sm:px-6">
+        <div className={cn('mb-2 flex items-center justify-between gap-3 text-xs font-medium', leu ? 'text-sucesso' : 'text-slate-500')}>
+          <span className="flex items-center gap-1.5">
+            {leu ? <CircleCheck className="h-4 w-4" aria-hidden /> : <BookOpen className="h-4 w-4" aria-hidden />}
+            {leu ? 'Leitura concluída' : 'Leitura obrigatória'}
+          </span>
+          <span className="tabular-nums">{progresso}% concluído</span>
         </div>
-
-        {/* Dica de rolar (some quando leu tudo) */}
-        {!leuTudo && (
-          <button
-            onClick={scrollParaBaixo}
-            className="flex items-center justify-center gap-1.5 py-2 text-xs text-slate-400 hover:text-slate-600 transition-colors border-t border-slate-100 shrink-0"
-          >
-            <ChevronDown className="h-4 w-4 animate-bounce" />
-            Role para continuar lendo
-          </button>
-        )}
-
-        {/* Rodapé com botões */}
-        <div className="px-5 py-4 sm:px-6 border-t border-slate-200 flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3 sm:justify-end shrink-0">
-          <Button variant="outline" onClick={onRecusar} className="w-full sm:w-auto">
-            Recusar e Voltar
-          </Button>
-          <Button
-            onClick={onAceitar}
-            disabled={!leuTudo}
-            className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <Check className="h-4 w-4" aria-hidden />
-            Li e aceito os termos
-          </Button>
+        <div role="progressbar" aria-label="Progresso da leitura dos termos" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progresso}
+          className="h-1 overflow-hidden rounded-full bg-slate-200">
+          <div className={cn('h-full rounded-full transition-[width] duration-150', leu ? 'bg-sucesso' : 'bg-principal')} style={{ width: `${progresso}%` }} />
         </div>
       </div>
-    </div>
+
+      <div
+        ref={areaRef}
+        onScroll={medir}
+        tabIndex={0}
+        role="region"
+        aria-label="Texto dos termos"
+        data-termos
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 text-sm leading-[1.7] text-slate-700 [scrollbar-color:#CBD5E1_transparent] [scrollbar-width:thin] focus-visible:-outline-offset-2 sm:p-6 sm:text-[15px] sm:leading-[1.7]"
+      >
+        <Documento />
+      </div>
+
+      {leu ? (
+        <p className="flex min-h-9 shrink-0 items-center justify-center gap-1.5 border-t border-slate-200 px-4 py-1.5 text-center text-xs font-medium text-sucesso">
+          <CircleCheck className="h-4 w-4 shrink-0" aria-hidden />Leitura concluída. Confirme sua ciência para continuar.
+        </p>
+      ) : (
+        <button
+          type="button"
+          onClick={() => areaRef.current?.scrollBy({ top: areaRef.current.clientHeight * 0.8, behavior: 'smooth' })}
+          className="flex min-h-9 shrink-0 items-center justify-center gap-1.5 border-t border-slate-200 px-4 py-1.5 text-center text-xs text-slate-500 transition-colors hover:text-slate-800 focus-visible:-outline-offset-2"
+        >
+          <ChevronsDown className="h-4 w-4 shrink-0" aria-hidden />Continue a leitura para habilitar o aceite.
+        </button>
+      )}
+      <p role="status" className="sr-only">{leu ? 'Leitura concluída. A confirmação de ciência está disponível.' : ''}</p>
+
+      <footer className="shrink-0 space-y-3 border-t border-slate-200 bg-slate-50 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 sm:space-y-4 sm:px-6 sm:py-5">
+        <label className={cn('flex min-h-11 items-center gap-2.5 text-sm sm:min-h-0', leu && !enviando ? 'cursor-pointer text-slate-700' : 'cursor-not-allowed text-slate-500')}>
+          <input
+            type="checkbox"
+            checked={ciente}
+            disabled={!leu || enviando}
+            onChange={e => setCiente(e.target.checked)}
+            className="h-5 w-5 shrink-0 cursor-[inherit] rounded accent-principal"
+          />
+          Declaro que li e concordo com os termos de participação.
+        </label>
+        {erro && (
+          <p role="alert" className="flex items-start gap-2 text-sm text-erro">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Não foi possível confirmar o aceite. Tente novamente.
+          </p>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+          <button type="button" onClick={onRecusar} disabled={enviando}
+            className={cn(botao, 'border border-slate-300 bg-white px-5 text-slate-600 enabled:hover:border-slate-400 enabled:hover:bg-slate-100')}>
+            <ArrowLeft className="h-4 w-4" aria-hidden />Recusar e voltar
+          </button>
+          <button type="button" onClick={aceitar} disabled={!leu || !ciente || enviando}
+            className={cn(botao, 'bg-principal px-6 text-white hover:bg-[#064D83] disabled:bg-slate-300 disabled:text-slate-600')}>
+            {enviando ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
+            {enviando ? 'Registrando aceite...' : 'Aceitar e continuar'}
+          </button>
+        </div>
+      </footer>
+    </>
+  )
+}
+
+/** Aceite obrigatório antes de incluir jogos. Clicar fora não fecha; Esc equivale a recusar. */
+export function TermosModal({ aberto, onAceitar, onRecusar }: TermosModalProps) {
+  const [enviando, setEnviando] = useState(false)
+  return (
+    <Dialog.Root open={aberto}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-[4px] data-[state=closed]:animate-[termos-sai_150ms_ease-in] data-[state=open]:animate-[fade-in-0_200ms_ease-out]" />
+        <Dialog.Content
+          aria-modal="true"
+          onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-termos]')?.focus() }}
+          onPointerDownOutside={e => e.preventDefault()}
+          onInteractOutside={e => e.preventDefault()}
+          onEscapeKeyDown={e => { e.preventDefault(); if (!enviando) onRecusar() }}
+          className="fixed left-1/2 top-1/2 z-50 flex max-h-[94dvh] w-[calc(100vw-24px)] max-w-[800px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-white shadow-[0_24px_64px_rgba(15,23,42,0.2),0_8px_24px_rgba(15,23,42,0.1)] outline-none data-[state=closed]:animate-[termos-sai_150ms_ease-in] data-[state=open]:animate-[termos-entra_200ms_ease-out] sm:max-h-[90dvh] sm:w-[95vw] sm:rounded-2xl"
+        >
+          <Conteudo onAceitar={onAceitar} onRecusar={onRecusar} enviando={enviando} setEnviando={setEnviando} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

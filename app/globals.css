@@ -75,6 +75,9 @@ body {
 }
 .zoom-in-95 { animation: zoom-in-95 0.15s ease-out; }
 
+@keyframes termos-entra { from { opacity: 0; transform: scale(0.98); } }
+@keyframes termos-sai { to { opacity: 0; } }
+
 /* Tabela que vira lista de cartões no celular: use data-rotulo em cada <td>. */
 .tabela { width: 100%; font-size: 0.875rem; }
 .tabela th { padding: 0.625rem 0.875rem; text-align: left; font-size: 0.75rem; font-weight: 500; color: #64748b; background: #f8fafc; white-space: nowrap; }
