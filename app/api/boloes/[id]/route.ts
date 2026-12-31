@@ -42,9 +42,6 @@ function validar(c: Record<string, unknown>) {
   const config = Object.hasOwn(MODALIDADE_CONFIG, modalidade) ? MODALIDADE_CONFIG[modalidade] : null
   if (!config) throw new ErroBolao('Selecione a modalidade')
 
-  const concurso = texto(c.concurso)
-  if (!concurso || concurso.length > 20) throw new ErroBolao('Informe o número do concurso')
-
   const data_sorteio = texto(c.data_sorteio)
   const dia = new Date(`${data_sorteio}T12:00:00Z`)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data_sorteio) || isNaN(dia.getTime()) || dia.toISOString().slice(0, 10) !== data_sorteio) {
@@ -74,41 +71,7 @@ function validar(c: Record<string, unknown>) {
   const qtd_jogos = Number(c.qtd_jogos)
   if (!Number.isInteger(qtd_jogos) || qtd_jogos < 1 || qtd_jogos > 50) throw new ErroBolao('Informe de 1 a 50 jogos por participante')
 
-  const descricao = texto(c.descricao) || null
-  if (descricao && descricao.length > 200) throw new ErroBolao('Descrição muito longa (máximo de 200 caracteres)')
-
-  return { modalidade, concurso, data_sorteio, hora_sorteio, apostas_ate, valor_cota, valor_premio_inicial, qtd_numeros, qtd_jogos, descricao }
-}
-
-type Dados = ReturnType<typeof validar>
-
-/** Nome do bolão na fila da conferência (mesma regra de /api/sincronizar). */
-const nomeNaFila = (b: { descricao?: string | null; modalidade: string; concurso: string }) => b.descricao || `${b.modalidade} ${b.concurso}`
-
-/**
- * Jogos já sincronizados guardam concurso e nome próprios em jogos_mensal. Se um deles mudar no bolão,
- * a fila acompanha; senão a conferência sairia com o concurso antigo.
- * Devolve como desfazer, ou null se não havia nada na fila.
- */
-async function acompanharFila(db: Db, antes: Bolao, depois: Dados): Promise<(() => Promise<unknown>) | null> {
-  const de = { nome_grupo: nomeNaFila(antes), concurso_inicio: Number(antes.concurso), concurso_fim: Number(antes.concurso) }
-  const para = { nome_grupo: nomeNaFila(depois), concurso_inicio: Number(depois.concurso), concurso_fim: Number(depois.concurso) }
-  if (!Number.isInteger(de.concurso_inicio) || (de.nome_grupo === para.nome_grupo && de.concurso_inicio === para.concurso_inicio)) return null
-
-  const { data, error } = await db.from('jogos_mensal').select('id, status, concurso_ultimo')
-    .eq('modalidade', antes.modalidade).eq('nome_grupo', de.nome_grupo).eq('especial', 'S').eq('concurso_inicio', de.concurso_inicio)
-  if (error) throw error
-  if (!data.length) return null
-  if (data.some(r => r.status !== 'A' || r.concurso_ultimo)) {
-    throw new ErroBolao('Este bolão já foi conferido: não é possível mudar o concurso nem a descrição.', 409)
-  }
-  if (!Number.isInteger(para.concurso_inicio) || para.concurso_inicio <= 0) {
-    throw new ErroBolao('Informe só números no concurso: este bolão já está na fila da conferência.')
-  }
-  const ids = data.map(r => r.id)
-  const { error: erro } = await db.from('jogos_mensal').update(para).in('id', ids)
-  if (erro) throw erro
-  return async () => db.from('jogos_mensal').update(de).in('id', ids)
+  return { modalidade, data_sorteio, hora_sorteio, apostas_ate, valor_cota, valor_premio_inicial, qtd_numeros, qtd_jogos }
 }
 
 const TRAVADOS = ['modalidade', 'qtd_numeros', 'qtd_jogos', 'valor_cota'] as const
@@ -123,13 +86,8 @@ async function editar(id: number, corpo: Record<string, unknown>) {
     throw new ErroBolao('Este bolão já tem jogos registrados: modalidade, números por jogo, jogos por participante e valor da cota não podem mudar.', 409)
   }
 
-  const desfazer = await acompanharFila(db, bolao, dados)
   const { error } = await db.from('boloes').update(dados).eq('id', id)
-  if (error) {
-    await desfazer?.()
-    throw error
-  }
-  return { filaAtualizada: !!desfazer }
+  if (error) throw error
 }
 
 export async function GET(_req: Request, ctx: Contexto) {
@@ -138,12 +96,13 @@ export async function GET(_req: Request, ctx: Contexto) {
   } catch (err) { return responderErro(err) }
 }
 
-/** Edita as informações do bolão (só admin). O status continua nos botões Encerrar e Reabrir. */
+/** Edita o bolão (só admin). Concurso e descrição não mudam; o status fica nos botões Encerrar e Reabrir. */
 export async function PATCH(req: Request, ctx: Contexto) {
   try {
     const id = await lerId(ctx)
     const corpo = await req.json().catch(() => null)
     if (!corpo || typeof corpo !== 'object') throw new ErroBolao('Dados inválidos')
-    return NextResponse.json({ ok: true, ...(await emFila(id, () => editar(id, corpo))) })
+    await emFila(id, () => editar(id, corpo))
+    return NextResponse.json({ ok: true })
   } catch (err) { return responderErro(err) }
 }

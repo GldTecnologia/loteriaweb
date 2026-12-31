@@ -34,7 +34,7 @@ const reais = (v: number | null | undefined) =>
 const paraCampo = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 16).replace(' ', 'T') : ''
 
-/** Formulário de criação e de edição. Com jogos registrados, trava o que afetaria jogos e cobranças. */
+/** Formulário de criação e de edição. Na edição, concurso e descrição são só leitura. Com jogos registrados, trava o que afetaria jogos e cobranças. */
 export function BolaoForm({ bolao, totalJogos = 0, onSalvar }: {
   bolao?: Bolao; totalJogos?: number; onSalvar: (dados: DadosBolao) => Promise<void>
 }) {
@@ -164,6 +164,7 @@ export function BolaoForm({ bolao, totalJogos = 0, onSalvar }: {
               <Input
                 placeholder="ex: 3200"
                 value={form.concurso}
+                disabled={!!bolao}
                 onChange={e => set('concurso', e.target.value)}
               />
             </div>
@@ -291,6 +292,7 @@ export function BolaoForm({ bolao, totalJogos = 0, onSalvar }: {
             <Input
               placeholder="ex: Bolão da empresa - Lotofácil 3200"
               value={form.descricao}
+              disabled={!!bolao}
               onChange={e => set('descricao', e.target.value)}
             />
           </div>

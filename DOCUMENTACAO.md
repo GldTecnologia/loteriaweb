@@ -162,7 +162,7 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 
 - Botão **Editar** em `/boloes` (só admin) → `/boloes/[id]/editar`, com o mesmo formulário da criação (`components/boloes/BolaoForm.tsx`). Grava por `PATCH /api/boloes/[id]`.
 - **Com jogos registrados** ficam travados modalidade, números por jogo, jogos por participante e valor da cota: mudariam jogos já feitos e cobranças já enviadas. O servidor também recusa.
-- **Conferência:** se o bolão já foi sincronizado, mudar concurso ou descrição atualiza junto a fila (`jogos_mensal`). Depois de conferido, os dois não mudam mais.
+- **Concurso e descrição** são só leitura na edição (o servidor ignora): a fila da conferência depende dos dois.
 - O prazo das apostas não pode ser depois do sorteio.
 
 ---

@@ -38,7 +38,7 @@ export default function EditarBolaoPage() {
     })
     const j = await r.json().catch(() => null)
     if (!j?.ok) throw new Error(j?.erro || 'Erro ao salvar o bolão')
-    toast(j.filaAtualizada ? 'Bolão atualizado, inclusive na fila da conferência!' : 'Bolão atualizado!', 'success')
+    toast('Bolão atualizado!', 'success')
     router.push('/boloes')
   }
 
