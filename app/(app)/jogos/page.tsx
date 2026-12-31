@@ -9,8 +9,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { NumberPicker } from '@/components/NumberPicker'
+import { SorteioGlobo } from '@/components/SorteioGlobo'
 import { useToast } from '@/components/ui/toast'
-import { Ticket, Trash2, Plus, CheckCircle, Shuffle, ShoppingCart, AlertCircle, Layers, QrCode, XCircle, Phone, Lock, Clock } from 'lucide-react'
+import { Ticket, Trash2, Plus, CheckCircle, Shuffle, ShoppingCart, AlertCircle, Layers, QrCode, XCircle, Phone, Lock, Clock, Disc3 } from 'lucide-react'
 import { FaClover } from 'react-icons/fa6'
 import { TermosModal } from '@/components/TermosModal'
 import { pad2, pad3, numerosToAposta, formatBRL, formatDate, normalizarTelefone, prazoApostas, apostasAbertas, formatarPrazo } from '@/lib/utils'
@@ -168,6 +169,7 @@ function JogosPageContent() {
   }
 
   const [verificando, setVerificando] = useState(false)
+  const [globoAberto, setGloboAberto] = useState(false)
 
   function prazoEncerrado(): boolean {
     if (bolaoAtivo && !apostasAbertas(bolaoAtivo)) {
@@ -425,6 +427,14 @@ function JogosPageContent() {
     {mostrarTermos && (
       <TermosModal onAceitar={handleAceitarTermos} onRecusar={handleRecusarTermos} />
     )}
+    <SorteioGlobo
+      aberto={globoAberto}
+      onFechar={() => setGloboAberto(false)}
+      modalidade={modalidade}
+      dezenas={qtdNumeros}
+      cor={cor}
+      onUsar={nums => { setSelecionados(nums); setGloboAberto(false) }}
+    />
     <div className="space-y-4 sm:space-y-6">
       {/* Banner da modalidade */}
       <div
@@ -637,9 +647,9 @@ function JogosPageContent() {
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <Label>Escolha os {qtdNumeros} números</Label>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     {selecionados.length > 0 && (
                       <Button
                         type="button"
@@ -673,6 +683,16 @@ function JogosPageContent() {
                     >
                       <Shuffle className="h-3.5 w-3.5" />
                       Surpresinha
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setGloboAberto(true)}
+                      style={{ color: cor }}
+                    >
+                      <Disc3 className="h-3.5 w-3.5" />
+                      Sortear no globo
                     </Button>
                   </div>
                 </div>

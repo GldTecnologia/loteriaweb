@@ -119,6 +119,15 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
   - some quando o app já está instalado.
 - Sem uso offline (precisa de internet). As atualizações chegam sem reinstalar.
 
+### 2.10 Sortear no globo (Incluir Jogos)
+- Botão **Sortear no globo**, ao lado da Surpresinha: simula o sorteio e preenche os números do jogo. As validações e a gravação continuam as mesmas.
+- Usa a modalidade e a quantidade de números do **bolão aberto na tela** (Mega-Sena, Lotofácil, Quina e Dupla Sena). Na Dupla Sena, sorteia um jogo, com um globo de 50 bolas.
+- Tempo real, 4× ou "Ir direto ao resultado". É simulação: não prevê resultado nem aumenta a chance de ganhar.
+- **Arquivos:** `lib/simulador/globo.ts` (física), `lib/simulador/desenho.ts` (canvas), `components/SorteioGlobo.tsx` (janela).
+- **Confirmado em fontes públicas:** quantidade de bolas, cor pela terminação, repositórios acima do globo com carga automática, bola só vale ao sair por completo ([regras da CAIXA](https://loterias.caixa.gov.br/Paginas/regras-sorteios.aspx)); borracha maciça, 66 g e 50 mm ([Exame](https://exame.com/invest/minhas-financas/bolinha-mais-leve-e-identidade-relevada-dos-ganhadores-caixa-desmente-os-mitos-da-mega-da-virada/)); cerca de 1 minuto de sorteio na Mega-Sena.
+- **Hipótese (não encontramos publicado):** raio do globo, pás e rotação, atrito, elasticidade, saída por baixo e intervalo entre bolas. Constantes em `FISICA`.
+- Ao mudar a física, repetir o teste de uniformidade: pás inteiriças, num sentido só, deixavam as bolas da última coluna saírem menos.
+
 ---
 
 ## 3. Segurança
