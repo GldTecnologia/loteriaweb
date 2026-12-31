@@ -10,6 +10,7 @@ import { DashboardHeader } from '@/components/dashboard/DashboardHeader'
 import { DashboardKpiCard } from '@/components/dashboard/DashboardKpiCard'
 import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton'
 import { FinancialSummary } from '@/components/dashboard/FinancialSummary'
+import { MyGames } from '@/components/dashboard/MyGames'
 import { Painel } from '@/components/dashboard/Painel'
 import { PoolTimeline } from '@/components/dashboard/PoolTimeline'
 import { QuickActions } from '@/components/dashboard/QuickActions'
@@ -40,12 +41,13 @@ export default function DashboardPage() {
     document.getElementById('andamento')?.scrollIntoView({ behavior: 'smooth' })
   }
 
+  const meus = data?.myGames?.flatMap(l => l.games) ?? []
   const nomeAtual = atual && `${atual.specialName ?? atual.modality}, concurso ${atual.contestNumber}`
 
   return (
     <div data-largura="total" className="space-y-6">
       <DashboardHeader atualizadoEm={data?.updatedAt} buscando={buscando} onAtualizar={atualizar} intervalo={intervalo} onIntervalo={setIntervalo}>
-        <DashboardFilters filtros={filters} onChange={setFilters} opcoes={data?.options ?? SEM_OPCOES} />
+        <DashboardFilters filtros={filters} onChange={setFilters} opcoes={data?.options ?? SEM_OPCOES} comSituacao={!!data?.emailLogin} />
       </DashboardHeader>
 
       {erro && (
@@ -65,13 +67,19 @@ export default function DashboardPage() {
             <DashboardKpiCard title="Jogos registrados" description="Total de apostas" icon={Ticket} color="azul" loading={carregando} value={numero(s?.registeredGames)}
               onClick={() => router.push('/relatorios')} />
             <DashboardKpiCard title="Participantes" description="Total de participantes" icon={Users} color="azul" loading={carregando} value={numero(s?.participants)} />
-            <DashboardKpiCard title="Total arrecadado" description="Valor recebido" icon={Wallet} color="verde" loading={carregando} value={s?.totalCollected == null ? null : formatBRL(s.totalCollected)} />
+            {data && !data.emailLogin
+              ? <DashboardKpiCard title="Meus jogos" description={`${meus.filter(j => j.paid).length} com pagamento confirmado`} icon={Wallet} color="verde" value={data.myGames ? numero(meus.length) : null} />
+              : <DashboardKpiCard title={carregando ? 'Carregando' : 'Total arrecadado'} description={carregando ? '' : 'Valor recebido'} icon={Wallet} color="verde" loading={carregando} value={s?.totalCollected == null ? null : formatBRL(s.totalCollected)} />}
           </div>
 
           {carregando && <DashboardSkeleton />}
 
           {data && (
             <>
+              {data.myGames !== undefined && (
+                <Painel titulo="Meus jogos" legenda="Registrados no seu WhatsApp"><MyGames lotes={data.myGames} /></Painel>
+              )}
+
               <section aria-label="Concursos">
                 <h2 className="mb-4 font-titulo text-lg font-bold text-slate-900">{filters.status === 'ativos' ? 'Concursos em andamento' : 'Concursos'}</h2>
                 {data.contests.length === 0

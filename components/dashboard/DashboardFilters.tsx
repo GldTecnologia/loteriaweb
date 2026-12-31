@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import type { DashboardFilters as Filtros, PoolOption } from '@/types/dashboard'
 
 const SITUACOES: { valor: Filtros['status']; rotulo: string }[] = [
@@ -26,7 +27,9 @@ function Seletor({ rotulo, valor, onChange, opcoes }: {
 
 const unicos = (v: string[]) => [...new Set(v)]
 
-export function DashboardFilters({ filtros, onChange, opcoes }: { filtros: Filtros; onChange: (f: Filtros) => void; opcoes: PoolOption[] }) {
+export function DashboardFilters({ filtros, onChange, opcoes, comSituacao }: {
+  filtros: Filtros; onChange: (f: Filtros) => void; opcoes: PoolOption[]; comSituacao: boolean
+}) {
   const naSituacao = opcoes.filter(o => filtros.status === 'todos' || o.status === (filtros.status === 'ativos' ? 'aberto' : filtros.status))
   const naModalidade = naSituacao.filter(o => !filtros.modality || o.modality === filtros.modality)
   const noConcurso = naModalidade.filter(o => !filtros.contest || o.contest === filtros.contest)
@@ -34,15 +37,15 @@ export function DashboardFilters({ filtros, onChange, opcoes }: { filtros: Filtr
 
   // Trocar um filtro limpa os que dependem dele, para nunca combinar opções que não existem
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_1.35fr] sm:gap-3 xl:w-[760px]">
+    <div className={cn('grid grid-cols-2 gap-2 sm:gap-3', comSituacao ? 'sm:grid-cols-[1fr_1fr_1fr_1.35fr] xl:w-[760px]' : 'sm:grid-cols-3 xl:w-[560px]')}>
       <Seletor rotulo="Modalidade" valor={filtros.modality} opcoes={lista('Todas', naSituacao.map(o => o.modality))}
         onChange={modality => onChange({ ...filtros, modality, contest: '', poolId: '' })} />
       <Seletor rotulo="Concurso" valor={filtros.contest} opcoes={lista('Todos', naModalidade.map(o => o.contest))}
         onChange={contest => onChange({ ...filtros, contest, poolId: '' })} />
       <Seletor rotulo="Bolão" valor={filtros.poolId} opcoes={[{ valor: '', rotulo: 'Todos' }, ...noConcurso.map(o => ({ valor: String(o.id), rotulo: o.name }))]}
         onChange={poolId => onChange({ ...filtros, poolId })} />
-      <Seletor rotulo="Situação" valor={filtros.status} opcoes={SITUACOES}
-        onChange={s => onChange({ status: s as Filtros['status'], modality: '', contest: '', poolId: '' })} />
+      {comSituacao && <Seletor rotulo="Situação" valor={filtros.status} opcoes={SITUACOES}
+        onChange={s => onChange({ status: s as Filtros['status'], modality: '', contest: '', poolId: '' })} />}
     </div>
   )
 }

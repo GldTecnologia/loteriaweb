@@ -139,6 +139,7 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 
 ### 2.12 Dashboard
 - **Dados:** `GET /api/dashboard?modalidade=&concurso=&bolao=&situacao=` (exige login por e-mail ou cookie de participante). Resumo financeiro e status dos serviços só vão na resposta para admin. Cálculos em `lib/dashboard.ts`, tela em `components/dashboard/`, busca em `hooks/useDashboard.ts`.
+- **Participante do WhatsApp:** o servidor devolve só bolões abertos, sem arrecadado nem etapa de pagamentos, e o bloco "Meus jogos" com os jogos do telefone confirmado no login (cookie assinado). Jogo gravado sem telefone não aparece.
 - **Arrecadado = só o que foi pago.** Cada participante paga 1 cota por lote; se só parte dos jogos da cota estiver paga, conta proporcionalmente (igual a Relatórios).
 - **Situação do concurso é calculada**, não gravada: status do bolão, prazo, resultado publicado pela CAIXA (consultado só depois do horário do sorteio, com cache) e última conferência.
 - **Limites dos dados atuais:** a conferência de cada bolão só é conhecida pela *última* execução (`ultimo_resumo`) e o envio do resultado ao grupo não é registrado; nesses casos a linha do tempo mostra "Não disponível". Não existe status "cancelado".

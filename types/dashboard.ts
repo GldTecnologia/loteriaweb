@@ -10,7 +10,8 @@ export interface DashboardSummary {
   /** null = a consulta falhou (nunca trocar por zero) */
   registeredGames: number | null
   participants: number | null
-  totalCollected: number | null
+  /** Ausente para participante do WhatsApp */
+  totalCollected?: number | null
 }
 
 export interface FinancialSummary {
@@ -45,11 +46,20 @@ export interface ContestSummary {
   shareValue: number
   totalGames: number | null
   totalParticipants: number | null
-  totalCollected: number | null
+  /** Ausente para participante do WhatsApp */
+  totalCollected?: number | null
   status: SituacaoConcurso
   /** Só para administradores */
   financial?: FinancialSummary
   timeline: TimelineStep[]
+}
+
+/** Jogos registrados juntos (mesmo comprovante) */
+export interface MyGamesLot {
+  receiptId: number
+  modality: string
+  contestNumber: string
+  games: { id: number; participant: string; numbers: string; paid: boolean }[]
 }
 
 export interface ServiceStatus {
@@ -78,6 +88,8 @@ export interface DashboardData {
   contests: ContestSummary[]
   /** Só para administradores */
   services?: ServiceStatus[]
+  /** Só para participante do WhatsApp; null = a consulta falhou */
+  myGames?: MyGamesLot[] | null
   options: PoolOption[]
   updatedAt: string
 }

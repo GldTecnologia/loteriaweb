@@ -68,7 +68,7 @@ export function ContestCard({ concurso: c, admin, selecionado, onDetalhes }: {
           { rotulo: 'Valor da cota', valor: formatBRL(c.shareValue) },
           { rotulo: 'Jogos', valor: ou(c.totalGames) },
           { rotulo: 'Participantes', valor: ou(c.totalParticipants) },
-          { rotulo: 'Arrecadado', valor: ou(c.totalCollected, formatBRL) },
+          ...(c.totalCollected === undefined ? [] : [{ rotulo: 'Arrecadado', valor: ou(c.totalCollected, formatBRL) }]),
         ]} />
         <div className="mt-auto flex flex-wrap gap-2">
           {recebeJogos && (

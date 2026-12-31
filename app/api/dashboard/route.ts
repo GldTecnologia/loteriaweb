@@ -15,7 +15,7 @@ import {
   type Conferencia, type JogoResumo, type Resultado,
 } from '@/lib/dashboard'
 import type { Bolao } from '@/types'
-import type { ContestSummary, DashboardData, ServiceStatus } from '@/types/dashboard'
+import type { ContestSummary, DashboardData, MyGamesLot, ServiceStatus } from '@/types/dashboard'
 
 type Agendador = Awaited<ReturnType<typeof statusAgendador>>
 
@@ -62,6 +62,24 @@ async function buscarJogos(db: SupabaseClient, ids: number[]): Promise<JogoResum
     if (data.length < PAGINA) break
   }
   return todos
+}
+
+/** Jogos do telefone confirmado no login. O telefone vem do cookie assinado, nunca do navegador. */
+async function buscarMeusJogos(db: SupabaseClient, tel: string | undefined, boloes: Bolao[]): Promise<MyGamesLot[]> {
+  if (!tel || !boloes.length) return []
+  const { data, error } = await db.from('jogos')
+    .select('id, bolao_id, participante, aposta, codigo_autenticacao, status_pagamento')
+    .eq('telefone', tel).in('bolao_id', boloes.map(b => b.id)).order('id')
+  if (error) throw error
+  const lotes = new Map<string, MyGamesLot>()
+  for (const j of data) {
+    const b = boloes.find(x => Number(x.id) === Number(j.bolao_id))
+    if (!b) continue
+    const lote: MyGamesLot = lotes.get(j.codigo_autenticacao) ?? { receiptId: j.id, modality: b.modalidade, contestNumber: String(b.concurso), games: [] }
+    lote.games.push({ id: j.id, participant: j.participante, numbers: j.aposta, paid: j.status_pagamento === 'pago' })
+    lotes.set(j.codigo_autenticacao, lote)
+  }
+  return [...lotes.values()]
 }
 
 /** Nome do bolão na conferência: o mesmo usado em /api/sincronizar. */
@@ -142,19 +160,22 @@ async function servicos(ag: Agendador | null): Promise<ServiceStatus[]> {
 export async function GET(req: Request) {
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
-  if (!user && !(await lerAcesso((await cookies()).get(COOKIE_ACESSO)?.value))) {
+  const acesso = user ? null : await lerAcesso((await cookies()).get(COOKIE_ACESSO)?.value)
+  if (!user && !acesso) {
     return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
   }
   const admin = isAdminEmail(user?.email)
   const q = new URL(req.url).searchParams
-  const situacao = q.get('situacao') || 'ativos'
+  // Participante do WhatsApp: só bolões abertos, sem valores nem pagamentos do grupo
+  const participante = !user
+  const situacao = participante ? 'ativos' : q.get('situacao') || 'ativos'
 
   const { data, error } = await db.from('boloes').select('*').order('data_sorteio', { ascending: false })
   if (error) {
     console.error('[api/dashboard] boloes:', error.message)
     return NextResponse.json({ erro: 'Não foi possível carregar os bolões' }, { status: 500 })
   }
-  const todos = data as Bolao[]
+  const todos = (data as Bolao[]).filter(b => !participante || b.status === 'aberto')
   const boloes = todos.filter(b =>
     (situacao === 'todos' || b.status === (situacao === 'ativos' ? 'aberto' : situacao)) &&
     (!q.get('modalidade') || b.modalidade === q.get('modalidade')) &&
@@ -166,11 +187,12 @@ export async function GET(req: Request) {
     || (a.status === 'aberto' ? quando(a) - quando(b) : quando(b) - quando(a)))
 
   const falhou = (onde: string) => (e: unknown) => { console.error(`[api/dashboard] ${onde}:`, (e as Error).message); return null }
-  const [jogos, fila, ag, resultados] = await Promise.all([
+  const [jogos, fila, ag, resultados, meusJogos] = await Promise.all([
     buscarJogos(db, boloes.map(b => b.id)).catch(falhou('jogos')),
     buscarFila(db, boloes).catch(falhou('fila')),
     statusAgendador().catch(falhou('agendador')),
     Promise.all(boloes.map((b, i) => i < 12 ? consultarResultado(b) : Promise.resolve<Resultado>({ estado: sorteioPassou(b) ? 'indisponivel' : 'futuro' }))),
+    participante ? buscarMeusJogos(db, acesso?.tel, boloes).catch(falhou('meus jogos')) : undefined,
   ])
 
   let recebidoTotal = 0
@@ -184,10 +206,11 @@ export async function GET(req: Request) {
       estimatedPrize: Number(b.valor_premio_inicial) || 0, drawDate: b.data_sorteio, drawTime: b.hora_sorteio?.slice(0, 5) ?? null,
       drawAt: instanteSorteio(b)?.toISOString() ?? null, registrationDeadline: prazoApostas(b)?.toISOString() ?? null,
       acceptsBets: apostasAbertas(b), shareValue: Number(b.valor_cota) || 0,
-      totalGames: meus?.length ?? null, totalParticipants: meus && contarParticipantes(meus), totalCollected: fin?.receivedAmount ?? null,
+      totalGames: meus?.length ?? null, totalParticipants: meus && contarParticipantes(meus),
+      ...(participante ? {} : { totalCollected: fin?.receivedAmount ?? null }),
       status: situacaoConcurso(b, resultados[i], conf),
       ...(admin && fin ? { financial: fin } : {}),
-      timeline: linhaDoTempo(b, meus, resultados[i], conf),
+      timeline: linhaDoTempo(b, meus, resultados[i], conf).filter(e => !participante || e.id !== 'pagamentos'),
     }
   })
 
@@ -198,10 +221,11 @@ export async function GET(req: Request) {
       activePools: boloes.filter(b => b.status === 'aberto').length,
       registeredGames: jogos?.length ?? null,
       participants: jogos && contarParticipantes(jogos),
-      totalCollected: jogos && Math.round(recebidoTotal * 100) / 100,
+      ...(participante ? {} : { totalCollected: jogos && Math.round(recebidoTotal * 100) / 100 }),
     },
     contests,
     ...(admin ? { services: await servicos(ag) } : {}),
+    ...(participante ? { myGames: meusJogos } : {}),
     options: todos.map(b => ({ id: b.id, modality: b.modalidade, contest: String(b.concurso), name: b.descricao || `${b.modalidade} ${b.concurso}`, status: b.status })),
     updatedAt: new Date().toISOString(),
   }
