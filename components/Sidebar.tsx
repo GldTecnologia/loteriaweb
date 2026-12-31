@@ -82,7 +82,8 @@ export function Sidebar() {
 
   async function handleLogout() {
     const supabase = createClient()
-    await supabase.auth.signOut()
+    // Só neste aparelho: o padrão do Supabase derruba a conta em todos os outros
+    await supabase.auth.signOut({ scope: 'local' })
     await fetch('/api/acesso/sair', { method: 'POST' }).catch(() => {})
     sessionStorage.clear()
     router.push('/login')

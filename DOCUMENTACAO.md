@@ -165,6 +165,7 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 - **Sessão de participante assinada:** cookie `acesso` httpOnly com HMAC (`lib/acessoSessao.ts`), validado no `proxy.ts`.
   - O antigo `token_acesso_ok=1` era criado no navegador e podia ser **forjado**; foi eliminado.
   - Segredo: `ACESSO_SECRET` ou, na falta dele, `SUPABASE_SERVICE_ROLE_KEY`.
+- **Sair** (botão ou 3 minutos sem uso) encerra só a sessão daquele aparelho (`scope: 'local'`). Sem isso, o Supabase derruba a conta em todos. O tempo sem uso é compartilhado entre as abas do navegador.
 - **Chave `service_role`:** só no servidor, no arquivo `/loteriaweb/.env.production.local` da VPS (chmod 600, **fora do git**).
 - **Tabelas novas** (`cobrancas`, `comprovantes`, `participantes_grupo`, `codigos_acesso`, `agendador_conferencia`): RLS ligado e sem políticas públicas; só o servidor acessa.
 - **APIs de admin** (`/api/participantes`, `/api/cobrancas-mensal`, `/api/agendador`, `POST /api/bilhete`): exigem login de admin (`lib/adminServer.ts` + `NEXT_PUBLIC_ADMIN_EMAILS`).
