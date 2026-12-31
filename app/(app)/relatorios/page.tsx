@@ -296,7 +296,7 @@ export default function RelatoriosPage() {
                     <th>Números</th>
                     <th>Cota</th>
                     <th>Pagamento</th>
-                    <th className="sm:max-lg:hidden">Data</th>
+                    <th className="sm:max-xl:hidden">Data</th>
                     {isAdmin && <th><span className="sr-only">Ações</span></th>}
                   </tr>
                 </thead>
@@ -307,7 +307,7 @@ export default function RelatoriosPage() {
                         <span>{j.participante} <span className="ml-1 font-normal tabular-nums text-slate-500">#{j.sequencia}</span></span>
                       </td>
                       <td data-rotulo="Modalidade"><EtiquetaModalidade modalidade={j.modalidade} /></td>
-                      <td data-rotulo="Números" className="tabular-nums text-slate-600 sm:min-w-36">{j.aposta}</td>
+                      <td data-rotulo="Números" className="tabular-nums text-slate-600 sm:min-w-32">{j.aposta}</td>
                       <td data-rotulo="Cota" className="whitespace-nowrap font-medium tabular-nums text-slate-900">
                         {j.bolao ? formatBRL(cotaPorJogo(j)) : '—'}
                       </td>
@@ -316,7 +316,7 @@ export default function RelatoriosPage() {
                           {j.status_pagamento === 'pago' ? 'Pago' : 'Pendente'}
                         </Badge>
                       </td>
-                      <td data-rotulo="Data" className="sm:max-lg:hidden whitespace-nowrap text-slate-500">{formatDate(j.data)}</td>
+                      <td data-rotulo="Data" className="sm:max-xl:hidden whitespace-nowrap text-slate-500">{formatDate(j.data)}</td>
                       {isAdmin && (
                         <td className="acoes whitespace-nowrap sm:text-right">
                           {j.status_pagamento === 'pendente' ? (

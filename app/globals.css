@@ -84,7 +84,7 @@ body {
 .tabela td { padding: 0.625rem 0.875rem; vertical-align: middle; }
 .tabela tbody tr { border-top: 1px solid #e2e8f0; }
 
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
   .tabela th, .tabela td { padding-inline: 0.5rem; }
 }
 

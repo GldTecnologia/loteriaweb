@@ -29,7 +29,7 @@ export function ContestSummaryCard({ bolao, aberto }: { bolao: Bolao; aberto: bo
         <p className="text-[26px] sm:text-[28px]"><ModalidadeLogo modalidade={bolao.modalidade} /></p>
         {bolao.descricao && <p className="mt-1.5 break-words text-sm font-medium text-slate-700">{bolao.descricao}</p>}
       </div>
-      <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 xl:flex xl:flex-wrap xl:justify-between xl:gap-x-5">
+      <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-3 md:flex md:flex-wrap md:justify-between md:gap-x-5">
         <Grupo rotulo="Concurso"><span className="font-titulo text-xl font-extrabold leading-6" style={{ color: cor }}>{bolao.concurso}</span></Grupo>
         <Grupo rotulo="Sorteio">{formatDate(bolao.data_sorteio)}{bolao.hora_sorteio && ` às ${bolao.hora_sorteio.slice(0, 5)}`}</Grupo>
         <Grupo rotulo="Prêmio estimado" className="max-md:col-span-2 max-md:row-start-3">

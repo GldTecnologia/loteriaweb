@@ -12,7 +12,7 @@ export function FinancialSummary({ resumo: r }: { resumo?: Resumo }) {
   ]
   return (
     <div className="space-y-5">
-      <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-3">
+      <dl className="grid gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:justify-between">
         {valores.map(v => (
           <div key={v.rotulo} className="flex items-baseline justify-between gap-3 sm:block">
             <dt className="text-sm text-slate-500">{v.rotulo}</dt>

@@ -22,7 +22,7 @@ export function DashboardKpiCard({ title, value, description, icon: Icone, color
         ? <span className="mt-2 block h-9 w-24 max-w-full animate-pulse rounded bg-slate-200" />
         : value === null
           ? <span className="mt-2 block text-base font-semibold leading-9 text-erro">Não disponível</span>
-          : <span className={cn('mt-2 block font-titulo font-extrabold leading-9 tracking-tight tabular-nums text-slate-900', value.length > 9 ? 'text-xl sm:text-[28px]' : 'text-[28px] sm:text-[32px]')}>{value}</span>}
+          : <span className={cn('mt-2 block font-titulo font-extrabold leading-9 tracking-tight tabular-nums text-slate-900', value.length > 12 ? 'text-[15px] min-[390px]:text-[17px] sm:text-[28px] xl:text-[22px]' : value.length > 9 ? 'text-xl sm:text-[28px]' : 'text-[28px] sm:text-[32px]')}>{value}</span>}
       <span className="mt-auto block pt-1 text-xs text-slate-500">{value === null && !loading ? 'Falha ao consultar os jogos' : description}</span>
     </Elemento>
   )
