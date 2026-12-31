@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { FileText, Download, Search, CheckCircle2, RotateCcw } from 'lucide-react'
 import { isAdminEmail } from '@/lib/auth'
-import { enviarApi } from '@/lib/enviarApi'
+import { enviarApi, lerApi } from '@/lib/enviarApi'
 import { formatBRL, formatDate } from '@/lib/utils'
 import type { Jogo } from '@/types'
 
@@ -25,6 +25,7 @@ export default function RelatoriosPage() {
   const [busca, setBusca] = useState('')
   const [atualizando, setAtualizando] = useState<number | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [porEmail, setPorEmail] = useState(true)
 
   useEffect(() => {
     async function load() {
@@ -32,11 +33,12 @@ export default function RelatoriosPage() {
 
       const [sessionRes, jogosRes] = await Promise.all([
         supabase.auth.getUser(),
-        supabase.from('jogos').select('*, bolao:boloes(*)').order('data', { ascending: false }).limit(200),
+        lerApi<{ jogos: Jogo[] }>('/api/jogos').then(r => r.jogos, (e: Error) => { toast(e.message, 'error'); return [] }),
       ])
 
       setIsAdmin(isAdminEmail(sessionRes.data.user?.email))
-      setJogos((jogosRes.data as Jogo[]) || [])
+      setPorEmail(!!sessionRes.data.user)
+      setJogos(jogosRes)
       setLoading(false)
     }
     load()
@@ -346,7 +348,9 @@ export default function RelatoriosPage() {
                   {jogosFiltrados.length === 0 && (
                     <tr>
                       <td colSpan={isAdmin ? 7 : 6} className="vazio">
-                        <Vazio icone={FileText} titulo="Nenhum jogo encontrado" />
+                        <Vazio icone={FileText} titulo="Nenhum jogo encontrado">
+                          {!porEmail && !busca && 'Aqui aparecem os jogos registrados com o seu número de WhatsApp.'}
+                        </Vazio>
                       </td>
                     </tr>
                   )}

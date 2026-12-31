@@ -1,7 +1,7 @@
 'use client'
 
 import { use, useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { lerApi } from '@/lib/enviarApi'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
@@ -10,7 +10,7 @@ import { Download, Printer, QrCode, ArrowLeft, Mail, Plus, Send, Ticket } from '
 import Link from 'next/link'
 import type { Jogo } from '@/types'
 import { Comprovante } from '@/components/Comprovante'
-import { QRCodePIX } from '@/components/QRCodePIX'
+import { QRCodePIX, type DadosPix } from '@/components/QRCodePIX'
 import { formatBRL, formatDate, txidDoCodigo, valorLote } from '@/lib/utils'
 import { Pix } from '@/lib/pix'
 
@@ -71,34 +71,11 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
 
   useEffect(() => {
     async function load() {
-      const supabase = createClient()
-      const { data: jogoBase, error } = await supabase
-        .from('jogos')
-        .select('*, bolao:boloes(*)')
-        .eq('id', id)
-        .single()
-
-      if (error || !jogoBase) { toast('Jogo não encontrado', 'error'); setLoading(false); return }
-
-      // Participantes distintos do lote (mesmo codigo_autenticacao): cada um paga 1 cota
-      if (jogoBase.codigo_autenticacao) {
-        const { data: lote } = await supabase
-          .from('jogos').select('participante').eq('codigo_autenticacao', jogoBase.codigo_autenticacao)
-        const distintos = new Set((lote || []).map(l => String(l.participante).trim().toUpperCase()))
-        setParticipantesLote(Math.max(1, distintos.size))
-      }
-
-      if (jogoBase.bolao_id) {
-        const { data: todos } = await supabase
-          .from('jogos')
-          .select('*, bolao:boloes(*)')
-          .eq('bolao_id', jogoBase.bolao_id)
-          .ilike('participante', jogoBase.participante)
-          .order('sequencia', { ascending: true })
-        setJogos((todos as Jogo[]) || [jogoBase as Jogo])
-      } else {
-        setJogos([jogoBase as Jogo])
-      }
+      try {
+        const r = await lerApi<{ jogos: Jogo[]; participantes: number }>(`/api/jogos/${id}`)
+        setJogos(r.jogos)
+        setParticipantesLote(r.participantes)
+      } catch (e) { toast((e as Error).message, 'error') }
       setLoading(false)
     }
     load()
@@ -140,8 +117,7 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
       let pixQrBase64 = ''
       try {
         const QRCodeLib = (await import('qrcode')).default
-        const supabase  = createClient()
-        const { data: chavePix } = await supabase.from('chave_pix').select('*').limit(1).single()
+        const { chavePix } = await lerApi<{ chavePix: DadosPix | null }>('/api/chave-pix')
         if (chavePix && bolao) {
           const txid = txidDoCodigo(jogoBase?.codigo_autenticacao || '')
           const pix = new Pix(

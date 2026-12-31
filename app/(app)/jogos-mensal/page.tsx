@@ -12,9 +12,9 @@ import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/toast'
 import { Carregando, EtiquetaModalidade, PageHeader, Segmentado, Vazio } from '@/components/ui/pagina'
 import { isAdminEmail } from '@/lib/auth'
-import { enviarApi } from '@/lib/enviarApi'
+import { enviarApi, lerApi } from '@/lib/enviarApi'
 import { CalendarCheck, RefreshCw, Search, CheckSquare, Square, Ticket } from 'lucide-react'
-import type { Jogo, Bolao, Modalidade } from '@/types'
+import type { Jogo, Bolao } from '@/types'
 
 const DIAS_DEFAULT: Record<string, string> = {
   'Mega-Sena':  '4',
@@ -75,11 +75,7 @@ export default function AgendamentoConferenciaPage() {
 
   // Carrega bolões para o filtro
   useEffect(() => {
-    createClient()
-      .from('boloes')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .then(({ data }) => setBoloes(data || []))
+    lerApi<{ boloes: Bolao[] }>('/api/boloes').then(r => setBoloes(r.boloes), () => {})
   }, [])
 
   // Carrega jogos quando muda o bolão selecionado
@@ -88,13 +84,8 @@ export default function AgendamentoConferenciaPage() {
       setLoadingJogos(true)
       setSelecionados(new Set())
 
-      const supabase = createClient()
-      let query = supabase.from('jogos').select('*, bolao:boloes(*)').order('participante')
-
-      if (bolaoSel !== 'todos') query = query.eq('bolao_id', bolaoSel)
-
-      const { data } = await query
-      setJogos((data as Jogo[]) || [])
+      const filtro = bolaoSel === 'todos' ? '' : `&bolao=${bolaoSel}`
+      setJogos(await lerApi<{ jogos: Jogo[] }>(`/api/jogos?todos=1${filtro}`).then(r => r.jogos, () => []))
       setLoadingJogos(false)
     }
     loadJogos()
@@ -120,14 +111,8 @@ export default function AgendamentoConferenciaPage() {
     if (!modalidade) { toast('Selecione um bolão primeiro', 'info'); return }
 
     setBuscandoConcurso(true)
-    const { data } = await createClient()
-      .from('boloes')
-      .select('concurso')
-      .eq('modalidade', modalidade as Modalidade)
-      .eq('status', 'aberto')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single()
+    const data = await lerApi<{ boloes: Bolao[] }>('/api/boloes?status=aberto')
+      .then(r => r.boloes.find(b => b.modalidade === modalidade), () => undefined)
 
     if (data?.concurso) {
       setConfig(prev => ({

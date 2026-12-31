@@ -11,7 +11,7 @@ import Link from 'next/link'
 import { Layers, Plus, CheckCircle, XCircle, Lock, Pencil, RefreshCw, Ticket, Trash2 } from 'lucide-react'
 import { formatBRL, formatDate } from '@/lib/utils'
 import { isAdminEmail } from '@/lib/auth'
-import { enviarApi } from '@/lib/enviarApi'
+import { enviarApi, lerApi } from '@/lib/enviarApi'
 import type { Bolao, StatusBolao } from '@/types'
 
 const STATUS_CONFIG: Record<StatusBolao, { label: string; variant: 'success' | 'warning' | 'secondary'; icon: React.ElementType }> = {
@@ -33,11 +33,11 @@ export default function BoloesPage() {
     const supabase = createClient()
     const [sessionRes, boloesRes] = await Promise.all([
       supabase.auth.getUser(),
-      supabase.from('boloes').select('*').order('created_at', { ascending: false }),
+      lerApi<{ boloes: Bolao[] }>('/api/boloes').then(r => r.boloes, () => null),
     ])
     setIsAdmin(isAdminEmail(sessionRes.data.user?.email))
-    if (boloesRes.error) toast('Erro ao carregar bolões', 'error')
-    setBoloes(boloesRes.data || [])
+    if (!boloesRes) toast('Erro ao carregar bolões', 'error')
+    setBoloes(boloesRes || [])
     setLoading(false)
   }
 

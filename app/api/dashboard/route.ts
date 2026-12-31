@@ -158,12 +158,12 @@ async function servicos(ag: Agendador | null): Promise<ServiceStatus[]> {
 // ─── GET ?modalidade=&concurso=&bolao=&situacao= ──────────────────────────────
 
 export async function GET(req: Request) {
-  const db = await createClient()
-  const { data: { user } } = await db.auth.getUser()
+  const { data: { user } } = await (await createClient()).auth.getUser()
   const acesso = user ? null : await lerAcesso((await cookies()).get(COOKIE_ACESSO)?.value)
   if (!user && !acesso) {
     return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
   }
+  const db = createAdminClient()
   const admin = isAdminEmail(user?.email)
   const q = new URL(req.url).searchParams
   // Participante do WhatsApp: só bolões abertos, sem valores nem pagamentos do grupo

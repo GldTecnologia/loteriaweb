@@ -108,7 +108,7 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
   - O campo "Apostas até" fica em **Novo Bolão**.
   - A tela de jogos mostra o prazo e bloqueia o registro depois dele.
   - Funções `prazoApostas()` e `apostasAbertas()` em `lib/utils.ts`.
-- **Participante do WhatsApp:** vê Dashboard, Incluir Jogos e Relatórios. **Conferência** é bloqueada no `proxy.ts` (lista `SO_EMAIL`).
+- **Participante do WhatsApp:** vê Dashboard, Incluir Jogos e Relatórios. **Conferência** é bloqueada no `proxy.ts` (lista `SO_EMAIL`). Em Relatórios e no comprovante, o servidor devolve só os jogos cujo `telefone` é o número confirmado no login; jogos gravados sem telefone (os 192 de 31/12/2026) não aparecem para o participante.
 
 ### 2.9 App instalável (PWA)
 - **Arquivos:** `app/manifest.ts`, `viewport`/`appleWebApp` em `app/layout.tsx`.
@@ -175,7 +175,8 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 - **Sair** (botão ou 3 minutos sem uso) encerra só a sessão daquele aparelho (`scope: 'local'`). Sem isso, o Supabase derruba a conta em todos. O tempo sem uso é compartilhado entre as abas do navegador.
 - **Gravação só pelo servidor:** nenhuma tela grava direto no banco. Bolões (`/api/boloes`), pagamento do jogo (`/api/jogos/[id]`), chave PIX (`/api/chave-pix`), agendamento da conferência (`/api/jogos-mensal`) e sincronização exigem admin; a conferência automática usa a `service_role`. **Tela nova que grave algo precisa de rota no servidor** (`lib/enviarApi.ts` na tela, `exigirAdmin()` na rota).
 - **Permissão no banco:** `MIGRATION_PERMISSOES.sql` rodada em 31/12/2026; a chave pública não grava mais nas tabelas acima. Voltar a uma versão anterior a `db20d89` exige desfazer (comando no fim do arquivo).
-- ⚠️ **Leitura ainda aberta:** com a chave pública dá para ler `jogos` (nome, telefone, chave PIX), `tokens_acesso` e as demais tabelas antigas. Falta passar as consultas para o servidor.
+- **Leitura só pelo servidor:** nenhuma tela consulta o banco direto; usa `lerApi` (`lib/enviarApi.ts`) e a rota identifica quem pede com `exigirSessao()` (`lib/sessaoServer.ts`). A chave PIX do participante nunca vai para a tela; o telefone, só para o admin e para quem registrou o jogo.
+- ⚠️ **Falta rodar `MIGRATION_LEITURA.sql`:** até lá a chave pública ainda lê `jogos` (nome, telefone, chave PIX), `tokens_acesso` e as demais tabelas antigas. Voltar a uma versão anterior exige desfazer (comando no fim do arquivo).
 - ⚠️ **Cadastro de contas aberto no Supabase** (Authentication → Sign In / Providers → "Allow new users to sign up"): qualquer pessoa cria um login por e-mail. Recomendado desligar.
 - **Chave `service_role`:** só no servidor, no arquivo `/loteriaweb/.env.production.local` da VPS (chmod 600, **fora do git**).
 - **Tabelas novas** (`cobrancas`, `comprovantes`, `participantes_grupo`, `codigos_acesso`, `agendador_conferencia`): RLS ligado e sem políticas públicas; só o servidor acessa.
@@ -196,6 +197,7 @@ Rodar no **SQL Editor do Supabase**, nesta ordem. Todas podem ser executadas de 
 | `MIGRATION_AGENDADOR.sql` | `agendador_conferencia` (+ coluna `agendamentos jsonb`) | ✅ rodada |
 | `MIGRATION_MENSAL.sql` | `participantes_grupo`; colunas `nome_grupo, modalidade, participante_id, ciclo_inicio, ciclo_fim` em `cobrancas` | ✅ rodada |
 | `MIGRATION_ACESSO.sql` | `boloes.apostas_ate`, `codigos_acesso` | ✅ rodada |
+| `MIGRATION_LEITURA.sql` | retira da chave pública o direito de ler as mesmas tabelas e fecha `tokens_acesso` (só depois de publicar as rotas de leitura) | ⏳ pendente |
 | `MIGRATION_PERMISSOES.sql` | retira da chave pública o direito de gravar em `jogos`, `boloes`, `chave_pix`, `jogos_mensal`, `grupo_bolao` e `apuracao_mensal` (só depois de publicar as rotas) | ✅ rodada (31/12/2026) |
 
 Sem migration, o código degrada sem quebrar: o mensal sem participantes segue a regra antiga.
@@ -229,7 +231,7 @@ Sem migration, o código degrada sem quebrar: o mensal sem participantes segue a
 - `cobrancas`, `cobrancas-mensal`, `participantes`, `bilhete`, `agendador`;
 - `dashboard`;
 - `jogos`;
-- `boloes`, `boloes/[id]`, `jogos/[id]`, `chave-pix`, `jogos-mensal`;
+- `boloes`, `boloes/[id]`, `jogos/[id]`, `jogos/verificar`, `chave-pix`, `jogos-mensal`, `conferencia`;
 - `acesso/solicitar`, `acesso/verificar`, `acesso/me`, `acesso/sair`.
 
 ---

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { lerApi } from '@/lib/enviarApi'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { Copy, CheckCircle, X, QrCode, MessageCircle } from 'lucide-react'
@@ -9,6 +9,8 @@ import { Pix } from '@/lib/pix'
 import QRCodeLib from 'qrcode'
 import type { Jogo } from '@/types'
 import { formatBRL, txidDoCodigo, valorLote } from '@/lib/utils'
+
+export interface DadosPix { chave: string; tipo: string; nome: string; cidade: string }
 
 interface QRCodePIXProps {
   jogo: Jogo
@@ -29,8 +31,7 @@ export function QRCodePIX({ jogo, participantes = 1, onClose }: QRCodePIXProps) 
 
   useEffect(() => {
     async function generate() {
-      const supabase = createClient()
-      const { data: chavePix } = await supabase.from('chave_pix').select('*').limit(1).single()
+      const chavePix = await lerApi<{ chavePix: DadosPix | null }>('/api/chave-pix').then(r => r.chavePix, () => null)
 
       if (!chavePix || !bolao) { setLoading(false); return }
 

@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { lerApi } from '@/lib/enviarApi'
+import type { Bolao, Jogo } from '@/types'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
@@ -89,10 +91,10 @@ export default function ConferenciaPage() {
     const supabase = createClient()
     Promise.all([
       supabase.auth.getUser(),
-      supabase.from('boloes').select('modalidade').eq('status', 'aberto'),
+      lerApi<{ boloes: Bolao[] }>('/api/boloes?status=aberto').then(r => r.boloes, () => []),
     ]).then(([userRes, boloesRes]) => {
       setIsAdmin(!!userRes.data.user)
-      const unicas = [...new Set((boloesRes.data || []).map(b => b.modalidade as string))]
+      const unicas = [...new Set(boloesRes.map(b => b.modalidade as string))]
       setModalidadesAtivas(unicas)
       const primeira = TODAS_MODALIDADES.find(m => unicas.includes(m.dbLabel))
       if (primeira) setModalidade(primeira.value as Modalidade)
@@ -142,22 +144,16 @@ export default function ConferenciaPage() {
     setJogosConferidos([])
 
     try {
-      const supabase = createClient()
       const meta     = TODAS_MODALIDADES.find(m => m.value === modalidade)!
 
-      // Bolão ativo → pega concurso
-      const { data: boloes } = await supabase
-        .from('boloes')
-        .select('id, concurso')
-        .eq('status', 'aberto')
-        .eq('modalidade', meta.dbLabel)
+      // Concurso e jogos dos bolões abertos da modalidade
+      const { concurso, jogos } = await lerApi<{ concurso: string | null; jogos: Pick<Jogo, 'id' | 'participante' | 'sequencia' | 'aposta'>[] }>(
+        `/api/conferencia?modalidade=${encodeURIComponent(meta.dbLabel)}`)
 
-      if (!boloes?.length) {
+      if (!concurso) {
         toast('Nenhum bolão aberto para esta modalidade', 'error')
         return
       }
-
-      const concurso = boloes[0].concurso
 
       // Resultado da Caixa
       const res = await fetch(
@@ -188,21 +184,7 @@ export default function ConferenciaPage() {
       setDezenas1(dez1)
       setDezenas2(dez2)
 
-      // Jogos do bolão (por bolao_id, fallback por modalidade)
-      let { data: jogos } = await supabase
-        .from('jogos')
-        .select('id, participante, sequencia, aposta')
-        .in('bolao_id', boloes.map(b => b.id))
-
-      if (!jogos?.length) {
-        const r2 = await supabase
-          .from('jogos')
-          .select('id, participante, sequencia, aposta')
-          .eq('modalidade', meta.dbLabel)
-        jogos = r2.data
-      }
-
-      if (!jogos?.length) return
+      if (!jogos.length) return
 
       const minGanhar = MIN_ACERTOS[modalidade]
       const isDuplaSena = modalidade === 'duplasena'

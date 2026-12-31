@@ -1,8 +1,9 @@
 'use client'
 
+import { enviarApi, lerApi } from '@/lib/enviarApi'
+
 import { Suspense, useEffect, useState, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ContestSummaryCard } from '@/components/games/ContestSummaryCard'
@@ -62,27 +63,8 @@ function JogosPageContent() {
 
   useEffect(() => {
     async function loadBolao() {
-      const supabase = createClient()
-
-      let data: Bolao | null = null
-
-      if (bolaoIdParam) {
-        const res = await supabase
-          .from('boloes')
-          .select('*')
-          .eq('id', bolaoIdParam)
-          .single()
-        data = res.data || null
-      } else {
-        const res = await supabase
-          .from('boloes')
-          .select('*')
-          .eq('status', 'aberto')
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .single()
-        data = res.data || null
-      }
+      const data = await lerApi<{ boloes: Bolao[] }>(bolaoIdParam ? `/api/boloes?id=${encodeURIComponent(bolaoIdParam)}` : '/api/boloes?status=aberto')
+        .then(r => r.boloes[0] ?? null, () => null)
 
       setBolaoAtivo(data)
       setLoadingBolao(false)
@@ -96,22 +78,17 @@ function JogosPageContent() {
 
   const calcNextSeq = useCallback(async (participanteNome: string, bolaoId: number) => {
     if (!participanteNome.trim()) return '001'
-    const supabase = createClient()
-    const { data } = await supabase
-      .from('jogos')
-      .select('sequencia')
-      .eq('bolao_id', bolaoId)
-      .ilike('participante', participanteNome.trim())
-
-    const jogosSalvos = data?.length ?? 0
-    setJogosSalvosParticipante(jogosSalvos)
+    const { quantidade, maiorSequencia } = await enviarApi<{ quantidade: number; maiorSequencia: number }>(
+      '/api/jogos/verificar', 'POST', { bolao_id: bolaoId, participante: participanteNome.trim() },
+    ).catch(() => ({ quantidade: 0, maiorSequencia: 0 }))
+    setJogosSalvosParticipante(quantidade)
 
     const inStaging = staging.filter(j =>
       j.participante.toLowerCase() === participanteNome.toLowerCase()
     )
 
     const allSeqs = [
-      ...(data?.map(d => parseInt(d.sequencia, 10)) || []),
+      maiorSequencia,
       ...inStaging.map(j => parseInt(j.sequencia, 10)),
     ].filter(n => !isNaN(n))
 
@@ -216,16 +193,11 @@ function JogosPageContent() {
 
     setVerificando(true)
     try {
-      const supabase = createClient()
-      const { data: duplicadoBanco } = await supabase
-        .from('jogos')
-        .select('participante')
-        .eq('bolao_id', bolaoAtivo.id)
-        .eq('aposta', apostaAtual)
-        .limit(1)
-
-      if (duplicadoBanco && duplicadoBanco.length > 0) {
-        toast(`Jogo duplicado — esses números já foram registrados por ${duplicadoBanco[0].participante}`, 'error')
+      // Se a consulta falhar, a gravação confere de novo
+      const { repetido } = await enviarApi<{ repetido: string | null }>('/api/jogos/verificar', 'POST', { bolao_id: bolaoAtivo.id, aposta: apostaAtual })
+        .catch(() => ({ repetido: null }))
+      if (repetido) {
+        toast(`Jogo duplicado — esses números já foram registrados por ${repetido}`, 'error')
         return
       }
     } finally {

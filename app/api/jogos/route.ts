@@ -7,6 +7,9 @@ import { emFila } from '@/lib/filaBolao'
 import { lerAcesso, COOKIE_ACESSO } from '@/lib/acessoSessao'
 import { apostasAbertas, normalizarTelefone, numerosToAposta, validarNome } from '@/lib/utils'
 import { validarChavePixAuto } from '@/lib/validarPix'
+import { responderErro } from '@/lib/erroApi'
+import { CAMPOS_JOGO, paraTela, type LinhaJogo } from '@/lib/jogosLeitura'
+import { exigirSessao } from '@/lib/sessaoServer'
 import { MODALIDADE_CONFIG, type Bolao, type Modalidade } from '@/types'
 
 class ErroJogos extends Error {
@@ -93,6 +96,30 @@ async function gravar(bolaoId: number, jogos: unknown[], telefone: string, userI
   }))).select('id')
   if (error) throw error
   return { id: inseridos[0].id as number, codigo_autenticacao: codigo, quantidade: itens.length }
+}
+
+/**
+ * Relatórios: os 200 jogos mais recentes; o participante do WhatsApp recebe só os registrados com o número dele.
+ * ?todos=1 (administrador): lista completa por participante, com &bolao= opcional, para o Ag. Conferência.
+ */
+export async function GET(req: Request) {
+  try {
+    const s = await exigirSessao()
+    const q = new URL(req.url).searchParams
+    if (s.tipo === 'participante' && !s.telefone) return NextResponse.json({ ok: true, jogos: [] })
+
+    let consulta = createAdminClient().from('jogos').select(CAMPOS_JOGO)
+    if (s.tipo === 'participante') consulta = consulta.eq('telefone', s.telefone!)
+    if (s.admin && q.get('todos')) {
+      if (q.get('bolao')) consulta = consulta.eq('bolao_id', Number(q.get('bolao')) || 0)
+      consulta = consulta.order('participante')
+    } else {
+      consulta = consulta.order('data', { ascending: false }).limit(200)
+    }
+    const { data, error } = await consulta.returns<LinhaJogo[]>()
+    if (error) throw error
+    return NextResponse.json({ ok: true, jogos: data.map(j => paraTela(j, s)) })
+  } catch (err) { return responderErro('api/jogos', err) }
 }
 
 /** Registra o lote de jogos. Prazo, limite e duplicidade são conferidos aqui, com o relógio e os dados do servidor. */

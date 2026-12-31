@@ -13,7 +13,8 @@ import { useToast } from '@/components/ui/toast'
 import { PageHeader } from '@/components/ui/pagina'
 import { CheckCircle, QrCode, Settings, XCircle } from 'lucide-react'
 import { isAdminEmail } from '@/lib/auth'
-import { enviarApi } from '@/lib/enviarApi'
+import { enviarApi, lerApi } from '@/lib/enviarApi'
+import type { DadosPix } from '@/components/QRCodePIX'
 import { validarChavePix, DICA_PIX, type TipoPix } from '@/lib/validarPix'
 
 const TIPO_PIX = ['CPF', 'CNPJ', 'EMAIL', 'TELEFONE', 'ALEATORIA'] as const
@@ -31,16 +32,17 @@ export default function ConfiguracoesPage() {
   const [formPix, setFormPix] = useState({ chave: '', tipo: 'EMAIL', nome: '', cidade: '' })
 
   async function loadData() {
-    const supabase = createClient()
-    const pixRes = await supabase.from('chave_pix').select('*').limit(1).single()
-    if (pixRes.data) {
-      setFormPix({
-        chave: pixRes.data.chave ?? '',
-        tipo: pixRes.data.tipo ?? 'EMAIL',
-        nome: pixRes.data.nome ?? '',
-        cidade: pixRes.data.cidade ?? '',
-      })
-    }
+    try {
+      const { chavePix } = await lerApi<{ chavePix: DadosPix | null }>('/api/chave-pix')
+      if (chavePix) {
+        setFormPix({
+          chave: chavePix.chave ?? '',
+          tipo: chavePix.tipo ?? 'EMAIL',
+          nome: chavePix.nome ?? '',
+          cidade: chavePix.cidade ?? '',
+        })
+      }
+    } catch (e) { toast((e as Error).message, 'error') }
   }
 
   useEffect(() => { loadData() }, [])
