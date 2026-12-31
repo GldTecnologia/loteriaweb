@@ -154,7 +154,7 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
       })
 
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || 'Erro ao enviar')
+      if (!res.ok) throw new Error(json.error || json.erro || 'Erro ao enviar')
 
       toast(`Comprovante enviado para ${emailInput.trim()}!`, 'success')
       setShowEmail(false)

@@ -176,11 +176,12 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 - **Gravação só pelo servidor:** nenhuma tela grava direto no banco. Bolões (`/api/boloes`), pagamento do jogo (`/api/jogos/[id]`), chave PIX (`/api/chave-pix`), agendamento da conferência (`/api/jogos-mensal`) e sincronização exigem admin; a conferência automática usa a `service_role`. **Tela nova que grave algo precisa de rota no servidor** (`lib/enviarApi.ts` na tela, `exigirAdmin()` na rota).
 - **Permissão no banco:** `MIGRATION_PERMISSOES.sql` rodada em 31/12/2026; a chave pública não grava mais nas tabelas acima. Voltar a uma versão anterior a `db20d89` exige desfazer (comando no fim do arquivo).
 - **Leitura só pelo servidor:** nenhuma tela consulta o banco direto; usa `lerApi` (`lib/enviarApi.ts`) e a rota identifica quem pede com `exigirSessao()` (`lib/sessaoServer.ts`). A chave PIX do participante nunca vai para a tela; o telefone, só para o admin e para quem registrou o jogo.
-- ⚠️ **Falta rodar `MIGRATION_LEITURA.sql`:** até lá a chave pública ainda lê `jogos` (nome, telefone, chave PIX), `tokens_acesso` e as demais tabelas antigas. Voltar a uma versão anterior exige desfazer (comando no fim do arquivo).
+- **Permissão no banco:** `MIGRATION_LEITURA.sql` rodada em 31/12/2026; a chave pública não lê mais nenhuma tabela. Voltar a uma versão anterior a `3f05b8f` exige desfazer (comando no fim do arquivo).
 - ⚠️ **Cadastro de contas aberto no Supabase** (Authentication → Sign In / Providers → "Allow new users to sign up"): qualquer pessoa cria um login por e-mail. Recomendado desligar.
 - **Chave `service_role`:** só no servidor, no arquivo `/loteriaweb/.env.production.local` da VPS (chmod 600, **fora do git**).
 - **Tabelas novas** (`cobrancas`, `comprovantes`, `participantes_grupo`, `codigos_acesso`, `agendador_conferencia`): RLS ligado e sem políticas públicas; só o servidor acessa.
-- **APIs de admin** (`/api/participantes`, `/api/cobrancas-mensal`, `/api/agendador`, `POST /api/bilhete`): exigem login de admin (`lib/adminServer.ts` + `NEXT_PUBLIC_ADMIN_EMAILS`).
+- **Exigem login (e-mail ou WhatsApp):** `/api/cobrancas`, `/api/enviar-comprovante`, `GET /api/bilhete`. `/api/whatsapp-status` é pública e só diz se está conectado (a publicação usa).
+- **APIs de admin** (`/api/participantes`, `/api/cobrancas-mensal`, `/api/agendador`, `POST /api/bilhete`, `/api/executar`, `/api/whatsapp-qr`, `/api/whatsapp-reiniciar`, `/api/whatsapp-teste`): exigem login de admin (`lib/adminServer.ts` + `NEXT_PUBLIC_ADMIN_EMAILS`).
 - **Pasta `comprovantes/`** (comprovantes reais e modelos): no `.gitignore`.
 - ⚠️ O `.env.local` **está versionado** no git (commit antigo). Não coloque segredos novos nele.
 - ⚠️ Recomendação pendente: **trocar a senha root da VPS** e **rotacionar a chave `service_role`** do Supabase (as duas circularam em conversa).
@@ -197,7 +198,7 @@ Rodar no **SQL Editor do Supabase**, nesta ordem. Todas podem ser executadas de 
 | `MIGRATION_AGENDADOR.sql` | `agendador_conferencia` (+ coluna `agendamentos jsonb`) | ✅ rodada |
 | `MIGRATION_MENSAL.sql` | `participantes_grupo`; colunas `nome_grupo, modalidade, participante_id, ciclo_inicio, ciclo_fim` em `cobrancas` | ✅ rodada |
 | `MIGRATION_ACESSO.sql` | `boloes.apostas_ate`, `codigos_acesso` | ✅ rodada |
-| `MIGRATION_LEITURA.sql` | retira da chave pública o direito de ler as mesmas tabelas e fecha `tokens_acesso` (só depois de publicar as rotas de leitura) | ⏳ pendente |
+| `MIGRATION_LEITURA.sql` | retira da chave pública o direito de ler as mesmas tabelas e fecha `tokens_acesso` (só depois de publicar as rotas de leitura) | ✅ rodada (31/12/2026) |
 | `MIGRATION_PERMISSOES.sql` | retira da chave pública o direito de gravar em `jogos`, `boloes`, `chave_pix`, `jogos_mensal`, `grupo_bolao` e `apuracao_mensal` (só depois de publicar as rotas) | ✅ rodada (31/12/2026) |
 
 Sem migration, o código degrada sem quebrar: o mensal sem participantes segue a regra antiga.

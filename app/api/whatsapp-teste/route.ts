@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { ehAdmin } from '@/lib/adminServer'
 import { getWaStatus, iniciarWhatsApp, enviarMensagem } from '@/lib/whatsapp'
 
 export async function GET(req: NextRequest) {
-  await iniciarWhatsApp()
+  if (!(await ehAdmin())) return NextResponse.json({ ok: false, erro: 'Não autorizado', error: 'Não autorizado' }, { status: 403 })
   const { searchParams } = req.nextUrl
   const jid   = searchParams.get('jid')
   const grupo = searchParams.get('grupo') || 'N/A'
   if (!jid) return NextResponse.json({ ok: false, erro: 'JID não informado.' }, { status: 400 })
+  await iniciarWhatsApp()
   const { conectado } = getWaStatus()
   if (!conectado) return NextResponse.json({ ok: false, erro: 'WhatsApp não conectado.' }, { status: 503 })
   try {

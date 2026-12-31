@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { isAdminEmail } from '@/lib/auth'
 import { lerApi } from '@/lib/enviarApi'
 import type { Bolao, Jogo } from '@/types'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -93,7 +94,7 @@ export default function ConferenciaPage() {
       supabase.auth.getUser(),
       lerApi<{ boloes: Bolao[] }>('/api/boloes?status=aberto').then(r => r.boloes, () => []),
     ]).then(([userRes, boloesRes]) => {
-      setIsAdmin(!!userRes.data.user)
+      setIsAdmin(isAdminEmail(userRes.data.user?.email))
       const unicas = [...new Set(boloesRes.map(b => b.modalidade as string))]
       setModalidadesAtivas(unicas)
       const primeira = TODAS_MODALIDADES.find(m => unicas.includes(m.dbLabel))

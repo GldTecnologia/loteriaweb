@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { responderErro } from '@/lib/erroApi'
+import { exigirSessao } from '@/lib/sessaoServer'
 import nodemailer from 'nodemailer'
 
 const COR: Record<string, { solid: string; dark: string; light: string; grad: string }> = {
@@ -32,6 +34,7 @@ const IC = {
 }
 
 export async function POST(req: Request) {
+  try { await exigirSessao() } catch (err) { return responderErro('api/enviar-comprovante', err) }
   try {
     const form         = await req.formData()
     const email        = form.get('email')        as string

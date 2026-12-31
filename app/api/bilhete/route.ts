@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { responderErro } from '@/lib/erroApi'
+import { exigirSessao } from '@/lib/sessaoServer'
 import { ehAdmin } from '@/lib/adminServer'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { imagemBilheteDoLote, enviarBilhetePago } from '@/lib/bilheteBolao'
@@ -8,6 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // GET ?codigo=<codigo_autenticacao> → PNG do bilhete (o código é a "senha" do lote)
 export async function GET(req: Request) {
+  try { await exigirSessao() } catch (err) { return responderErro('api/bilhete', err) }
   const codigo = new URL(req.url).searchParams.get('codigo') || ''
   if (!UUID.test(codigo)) return NextResponse.json({ erro: 'Código inválido' }, { status: 400 })
   const r = await imagemBilheteDoLote(codigo)

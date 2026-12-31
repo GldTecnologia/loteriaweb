@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { responderErro } from '@/lib/erroApi'
+import { exigirSessao } from '@/lib/sessaoServer'
 import { criarCobrancaBolao } from '@/lib/roboPagamento'
 import { iniciarWhatsApp } from '@/lib/whatsapp'
 
@@ -6,6 +8,7 @@ import { iniciarWhatsApp } from '@/lib/whatsapp'
 // Só recebe o codigo_autenticacao: telefone e valor vêm do banco (não do navegador),
 // assim ninguém consegue usar esta rota para mandar mensagem a um número qualquer.
 export async function POST(req: Request) {
+  try { await exigirSessao() } catch (err) { return responderErro('api/cobrancas', err) }
   try {
     const { codigo_autenticacao } = await req.json()
     if (!codigo_autenticacao || !/^[0-9a-f-]{36}$/i.test(codigo_autenticacao)) {
