@@ -7,10 +7,18 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
-import { Mail, Lock, Eye, EyeOff, MessageCircle, ArrowLeft } from 'lucide-react'
+import { Mail, Lock, Eye, EyeOff, MessageCircle, ArrowLeft, Ticket, QrCode, ListChecks } from 'lucide-react'
+import { Marca } from '@/components/Marca'
+import { Segmentado } from '@/components/ui/pagina'
 import { normalizarTelefone } from '@/lib/utils'
 
 type Mode = 'whatsapp' | 'login'
+
+const VANTAGENS = [
+  { icone: Ticket, texto: 'Registre seus jogos e acompanhe as cotas' },
+  { icone: QrCode, texto: 'Pague por PIX e receba o comprovante no WhatsApp' },
+  { icone: ListChecks, texto: 'Resultados conferidos automaticamente' },
+]
 
 export default function LoginPage() {
   const router = useRouter()
@@ -95,44 +103,42 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-blue-900 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-green-500 shadow-xl mb-4 text-4xl">
-            🍀
-          </div>
-          <h1 className="text-3xl font-bold text-white">Gestão de Apostas</h1>
-          <p className="text-blue-300 mt-1">Sistema de gestão de apostas</p>
+    <div className="flex min-h-dvh flex-col bg-background lg:flex-row">
+      {/* Marca */}
+      <div className="flex flex-col justify-between border-b-4 border-destaque bg-blue-700 px-6 pb-16 pt-[calc(2rem+env(safe-area-inset-top))] text-white sm:px-10 lg:w-[44%] lg:border-b-0 lg:border-r-4 lg:p-12">
+        <div className="mx-auto flex w-full max-w-md items-center gap-3 lg:mx-0">
+          <Marca className="h-11 w-11 shrink-0" />
+          <h1 className="text-xl font-semibold tracking-tight">Gestão de Apostas</h1>
         </div>
+        <div className="hidden max-w-md lg:block">
+          <p className="text-balance text-4xl font-semibold leading-tight tracking-tight">Seu bolão organizado, do jogo ao pagamento.</p>
+          <ul className="mt-8 space-y-4 text-blue-100">
+            {VANTAGENS.map(({ icone: Icone, texto }) => (
+              <li key={texto} className="flex items-center gap-3">
+                <Icone className="h-5 w-5 shrink-0 text-destaque" aria-hidden />
+                {texto}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="hidden text-sm text-blue-200 lg:block">Sistema independente, sem vínculo com a CAIXA.</p>
+      </div>
 
-        {/* Card */}
-        <div className="bg-white rounded-2xl shadow-2xl p-8">
-          {/* Tabs */}
-          <div className="flex gap-2 p-1 bg-gray-100 rounded-lg mb-6">
-            <button
-              onClick={() => setMode('login')}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-all ${
-                mode === 'login'
-                  ? 'bg-white text-blue-800 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              <Mail className="h-4 w-4" />
-              E-mail
-            </button>
-            <button
-              onClick={() => setMode('whatsapp')}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-all ${
-                mode === 'whatsapp'
-                  ? 'bg-white text-green-700 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              <MessageCircle className="h-4 w-4" />
-              WhatsApp
-            </button>
-          </div>
+      <div className="flex flex-1 items-start justify-center px-4 pb-8 lg:items-center lg:p-12">
+      <div className="-mt-10 w-full max-w-md lg:mt-0">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <h2 className="mb-1 text-xl font-semibold tracking-tight text-slate-900">Entrar</h2>
+          <p className="mb-5 text-sm text-slate-500">Participantes entram pelo WhatsApp.</p>
+          <Segmentado
+            className="mb-6"
+            rotulo="Forma de acesso"
+            valor={mode}
+            onChange={setMode}
+            opcoes={[
+              { valor: 'login', rotulo: <><Mail className="h-4 w-4" aria-hidden /> E-mail</> },
+              { valor: 'whatsapp', rotulo: <><MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp</> },
+            ]}
+          />
 
           {mode === 'whatsapp' ? (
             !codigoEnviadoPara ? (
@@ -140,7 +146,7 @@ export default function LoginPage() {
                 <div className="space-y-1.5">
                   <Label htmlFor="tel">Seu WhatsApp</Label>
                   <div className="relative">
-                    <MessageCircle className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <MessageCircle className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <Input
                       id="tel" type="tel" inputMode="tel" autoComplete="tel"
                       placeholder="DDD + número (ex: 62999999999)"
@@ -151,19 +157,19 @@ export default function LoginPage() {
                     />
                   </div>
                 </div>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-slate-500">
                   Vamos enviar um código de 6 números no seu WhatsApp. O acesso vale até o fim do horário de apostas do bolão.
                 </p>
-                <Button type="submit" className="w-full bg-green-600 hover:bg-green-700" loading={loading} size="lg">
+                <Button type="submit" className="w-full" loading={loading} size="lg">
                   Receber código no WhatsApp
                 </Button>
               </form>
             ) : (
               <form onSubmit={entrarComCodigo} className="space-y-4">
-                <button type="button" onClick={() => setCodigoEnviadoPara(null)} className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700">
+                <button type="button" onClick={() => setCodigoEnviadoPara(null)} className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700">
                   <ArrowLeft className="h-4 w-4" /> Trocar número
                 </button>
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-slate-600">
                   WhatsApp <b>{codigoEnviadoPara}</b>. {avisoCodigo}
                 </p>
                 <div className="space-y-1.5">
@@ -178,16 +184,16 @@ export default function LoginPage() {
                     required
                   />
                 </div>
-                <Button type="submit" className="w-full bg-green-600 hover:bg-green-700" loading={loading} size="lg" disabled={codigo.length !== 6}>
+                <Button type="submit" className="w-full" loading={loading} size="lg" disabled={codigo.length !== 6}>
                   Entrar
                 </Button>
                 <button
                   type="button"
                   disabled={reenviarEm > 0 || loading}
                   onClick={() => pedirCodigo(undefined, true)}
-                  className="w-full text-sm text-blue-700 disabled:text-gray-400"
+                  className="w-full text-sm text-blue-700 disabled:text-slate-400"
                 >
-                  {reenviarEm > 0 ? `Reenviar código em ${reenviarEm}s` : 'Não recebi — enviar um novo código'}
+                  {reenviarEm > 0 ? `Reenviar código em ${reenviarEm}s` : 'Não recebi, enviar um novo código'}
                 </button>
               </form>
             )
@@ -196,7 +202,7 @@ export default function LoginPage() {
               <div className="space-y-1.5">
                 <Label htmlFor="email">E-mail</Label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <Input
                     id="email"
                     type="email"
@@ -211,7 +217,7 @@ export default function LoginPage() {
               <div className="space-y-1.5">
                 <Label htmlFor="password">Senha</Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <Input
                     id="password"
                     type={showPass ? 'text' : 'password'}
@@ -224,7 +230,8 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPass(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    aria-label={showPass ? 'Ocultar senha' : 'Mostrar senha'}
+                    className="absolute right-0 top-0 grid h-10 w-10 place-items-center text-slate-400 hover:text-slate-600"
                   >
                     {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -237,9 +244,10 @@ export default function LoginPage() {
           )}
         </div>
 
-        <p className="text-center text-blue-400 text-xs mt-6">
-          🍀 Gestão de Apostas © {new Date().getFullYear()}
+        <p className="mt-6 text-center text-xs text-slate-500 lg:hidden">
+          Sistema independente, sem vínculo com a CAIXA.
         </p>
+      </div>
       </div>
     </div>
   )

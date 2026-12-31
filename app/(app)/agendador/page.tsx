@@ -9,8 +9,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/toast'
+import { Aviso, Carregando, DiasSemana, EtiquetaModalidade, Interruptor, PageHeader } from '@/components/ui/pagina'
 import { isAdminEmail } from '@/lib/auth'
-import { Clock, Play, Save, RefreshCw, AlertTriangle, Plus, Trash2 } from 'lucide-react'
+import { Clock, Play, Save, RefreshCw, Plus, Trash2 } from 'lucide-react'
 import { descreverDias, NOMES_DIAS } from '@/lib/agendadorJanela'
 
 interface Agendamento {
@@ -164,42 +165,34 @@ export default function AgendadorPage() {
   }
 
   if (!status || !cfg) {
-    return <div className="text-center py-16 text-gray-400">Carregando...</div>
+    return <Carregando />
   }
 
   const repetidos = diasRepetidos()
 
   return (
-    <div className="space-y-5 max-w-4xl">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <Clock className="h-6 w-6 text-blue-700" />
-          Agendador da Conferência
-        </h1>
-        <p className="text-gray-500 mt-1 text-sm">
-          A plataforma verifica os resultados sozinha dentro da janela abaixo e repete até a Caixa publicar o
-          resultado <strong>oficial</strong> (dezenas + rateio). O especial só é excluído depois disso.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        icone={Clock}
+        titulo="Agendador da conferência"
+        descricao={<>A plataforma verifica os resultados sozinha dentro da janela abaixo e repete até a Caixa publicar o resultado <strong>oficial</strong> (dezenas e rateio). O especial só é excluído depois disso.</>}
+      />
 
       {!status.tabelaExiste && (
-        <div className="flex gap-2 rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-800">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+        <Aviso>
           Rode o arquivo <code>MIGRATION_AGENDADOR.sql</code> no Supabase para salvar a configuração. Até lá vale o padrão.
-        </div>
+        </Aviso>
       )}
       {status.tabelaExiste && !status.colunaAgendamentos && (
-        <div className="flex gap-2 rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-800">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+        <Aviso>
           <span>Para salvar vários agendamentos, rode no Supabase:{' '}
             <code>alter table public.agendador_conferencia add column if not exists agendamentos jsonb;</code></span>
-        </div>
+        </Aviso>
       )}
       {!status.habilitadoNoAmbiente && (
-        <div className="flex gap-2 rounded-lg border border-gray-300 bg-gray-50 p-3 text-sm text-gray-700">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+        <Aviso tipo="neutro">
           Agendador desligado neste ambiente (só roda em produção). &quot;Executar agora&quot; funciona normalmente.
-        </div>
+        </Aviso>
       )}
 
       {/* Status */}
@@ -221,33 +214,35 @@ export default function AgendadorPage() {
                 : status.dentroDaJanela
                   ? <Badge variant="success">Na janela: {status.agendamentoAtual} ({status.tipoJanela})</Badge>
                   : <Badge variant="secondary">Fora da janela</Badge>}
-              <Button variant="outline" size="sm" onClick={() => carregar(false)}>
-                <RefreshCw className="h-3.5 w-3.5" />
+              <Button variant="outline" size="icon" title="Atualizar" aria-label="Atualizar" onClick={() => carregar(false)}>
+                <RefreshCw className="h-4 w-4" />
               </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
           {status.ultimoResumo?.length ? (
-            <div className="overflow-x-auto rounded-xl border border-gray-200">
-              <table className="w-full text-sm">
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="tabela">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200 text-xs text-gray-600">
-                    <th className="text-left px-3 py-2">Grupo</th>
-                    <th className="text-left px-3 py-2">Modalidade</th>
-                    <th className="text-left px-3 py-2">Concurso</th>
-                    <th className="text-left px-3 py-2">Situação</th>
+                  <tr>
+                    <th>Grupo</th>
+                    <th>Modalidade</th>
+                    <th>Concurso</th>
+                    <th>Situação</th>
                   </tr>
                 </thead>
                 <tbody>
                   {status.ultimoResumo.map((i, k) => (
-                    <tr key={k} className="border-b border-gray-100">
-                      <td className="px-3 py-2 font-medium">{i.grupo}</td>
-                      <td className="px-3 py-2 text-gray-600">{i.modalidade}</td>
-                      <td className="px-3 py-2 font-mono text-gray-600">{i.concurso ?? '—'}</td>
-                      <td className="px-3 py-2">
-                        <Badge variant={SITUACAO[i.situacao]?.variant ?? 'secondary'}>{SITUACAO[i.situacao]?.texto ?? i.situacao}</Badge>
-                        {i.detalhe && <span className="text-xs text-gray-400 ml-2">{i.detalhe}</span>}
+                    <tr key={k}>
+                      <td className="titulo font-medium text-slate-900">{i.grupo}</td>
+                      <td data-rotulo="Modalidade"><EtiquetaModalidade modalidade={i.modalidade} /></td>
+                      <td data-rotulo="Concurso" className="tabular-nums text-slate-600">{i.concurso ?? '—'}</td>
+                      <td data-rotulo="Situação">
+                        <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 sm:justify-start">
+                          <Badge variant={SITUACAO[i.situacao]?.variant ?? 'secondary'}>{SITUACAO[i.situacao]?.texto ?? i.situacao}</Badge>
+                          {i.detalhe && <span className="text-xs text-slate-500">{i.detalhe}</span>}
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -255,7 +250,7 @@ export default function AgendadorPage() {
               </table>
             </div>
           ) : (
-            <p className="text-sm text-gray-400">Sem execuções registradas.</p>
+            <p className="text-sm text-slate-400">Sem execuções registradas.</p>
           )}
           <div className="flex gap-2 flex-wrap">
             <Button onClick={() => executar('hoje')} loading={executando}>
@@ -265,7 +260,7 @@ export default function AgendadorPage() {
               <Play className="h-4 w-4" /> Executar como ontem
             </Button>
           </div>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-slate-400">
             &quot;Executar como ontem&quot; confere os grupos cujo dia de conferência foi ontem (útil quando o resultado atrasou).
           </p>
         </CardContent>
@@ -279,53 +274,30 @@ export default function AgendadorPage() {
               <CardTitle className="text-base">Agendamentos</CardTitle>
               <CardDescription>Horários de Brasília. Cada agendamento tem seus próprios dias e horários.</CardDescription>
             </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setCfg({ ...cfg, ativo: true })}
-                className={`px-4 h-9 rounded-lg text-sm font-semibold border ${cfg.ativo ? 'bg-green-500 border-green-600 text-white' : 'bg-white border-gray-300 text-gray-500'}`}
-              >Ligado</button>
-              <button
-                type="button"
-                onClick={() => setCfg({ ...cfg, ativo: false })}
-                className={`px-4 h-9 rounded-lg text-sm font-semibold border ${!cfg.ativo ? 'bg-gray-200 border-gray-400 text-gray-700' : 'bg-white border-gray-300 text-gray-500'}`}
-              >Desligado</button>
-            </div>
+            <Interruptor ligado={cfg.ativo} onChange={v => setCfg({ ...cfg, ativo: v })} rotulo={cfg.ativo ? 'Agendador ligado' : 'Agendador desligado'} />
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
           {cfg.agendamentos.map(a => {
             const dias = new Set(a.dias_semana.split(',').filter(Boolean).map(Number))
             return (
-              <div key={a.id} className={`rounded-xl border p-4 space-y-3 ${a.ativo ? 'border-blue-200 bg-blue-50/30' : 'border-gray-200 bg-gray-50 opacity-70'}`}>
-                <div className="flex items-center gap-2">
+              <div key={a.id} className={`space-y-4 rounded-xl border p-4 ${a.ativo ? 'border-slate-200' : 'border-slate-200 bg-slate-50'}`}>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <Input
-                    className="flex-1 font-semibold"
+                    aria-label="Nome do agendamento"
+                    className="min-w-0 flex-1 basis-full font-medium sm:basis-0"
                     placeholder={a.dias_semana ? descreverDias(a.dias_semana) : 'Nome (ex: Seg a Qui)'}
                     value={a.nome}
                     onChange={e => alterar(a.id, { nome: e.target.value })}
                   />
-                  <button
-                    type="button"
-                    onClick={() => alterar(a.id, { ativo: !a.ativo })}
-                    className={`px-3 h-10 rounded-lg text-xs font-semibold border ${a.ativo ? 'bg-green-100 border-green-300 text-green-800' : 'bg-white border-gray-300 text-gray-500'}`}
-                  >{a.ativo ? 'Ativo' : 'Inativo'}</button>
-                  <Button variant="outline" size="icon" onClick={() => remover(a.id)} title="Remover agendamento"
+                  <Interruptor ligado={a.ativo} onChange={v => alterar(a.id, { ativo: v })} rotulo={a.ativo ? 'Ativo' : 'Inativo'} />
+                  <Button variant="outline" size="icon" onClick={() => remover(a.id)} title="Remover agendamento" aria-label="Remover agendamento" className="ml-auto sm:ml-0"
                     disabled={cfg.agendamentos.length === 1}>
                     <Trash2 className="h-4 w-4 text-red-500" />
                   </Button>
                 </div>
 
-                <div className="flex gap-1.5 flex-wrap">
-                  {NOMES_DIAS.map((d, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => toggleDia(a, i)}
-                      className={`w-12 h-9 rounded-lg text-sm font-semibold border ${dias.has(i) ? 'bg-blue-600 border-blue-700 text-white' : 'bg-white border-gray-300 text-gray-500'}`}
-                    >{d}</button>
-                  ))}
-                </div>
+                <DiasSemana nomes={NOMES_DIAS} marcados={dias} onAlternar={d => toggleDia(a, d)} />
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="space-y-1">
@@ -347,7 +319,7 @@ export default function AgendadorPage() {
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer w-fit">
+                <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer w-fit">
                   <input
                     type="checkbox"
                     className="h-4 w-4 accent-blue-600"
@@ -361,9 +333,9 @@ export default function AgendadorPage() {
           })}
 
           {repetidos.length > 0 && (
-            <p className="text-xs text-yellow-700">
-              ⚠️ {repetidos.join(', ')} aparece(m) em mais de um agendamento ativo — vale o primeiro da lista cuja janela estiver aberta.
-            </p>
+            <Aviso>
+              {repetidos.join(', ')} aparece(m) em mais de um agendamento ativo. Vale o primeiro da lista cuja janela estiver aberta.
+            </Aviso>
           )}
 
           <div className="flex gap-2 flex-wrap">
@@ -375,12 +347,12 @@ export default function AgendadorPage() {
             </Button>
           </div>
 
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-slate-400">
             Repescagem: se o resultado oficial não sair até o fim da janela, a plataforma continua tentando na manhã
             seguinte, da meia-noite até esse horário. Deixe vazio para desligar. Cada grupo continua respeitando o
             próprio &quot;Dias Sorteio&quot; do Agendamento de Conferência.
           </p>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-slate-400">
             Feriados: marcado, a conferência roda normalmente quando houver sorteio no feriado; desmarcado, os grupos
             normais são pulados nesse dia. Jogos especiais são sempre conferidos.
           </p>

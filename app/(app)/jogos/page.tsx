@@ -11,13 +11,13 @@ import { Badge } from '@/components/ui/badge'
 import { NumberPicker } from '@/components/NumberPicker'
 import { SorteioGlobo } from '@/components/SorteioGlobo'
 import { useToast } from '@/components/ui/toast'
-import { Ticket, Trash2, Plus, CheckCircle, Shuffle, ShoppingCart, AlertCircle, Layers, QrCode, XCircle, Phone, Lock, Clock, Disc3 } from 'lucide-react'
-import { FaClover } from 'react-icons/fa6'
+import { Ticket, Trash2, Plus, CheckCircle, Shuffle, ShoppingCart, QrCode, XCircle, Phone, Lock, Clock, Disc3 } from 'lucide-react'
+import { CabecalhoBolao, Carregando, Dados, Vazio } from '@/components/ui/pagina'
+import { corModalidade } from '@/lib/modalidades'
 import { TermosModal } from '@/components/TermosModal'
 import { pad2, pad3, numerosToAposta, formatBRL, formatDate, normalizarTelefone, prazoApostas, apostasAbertas, formatarPrazo } from '@/lib/utils'
 import { MODALIDADE_CONFIG } from '@/types'
 import type { Bolao, Modalidade, JogoStaging } from '@/types'
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { v4 as uuidv4 } from 'uuid'
 import { validarChavePixAuto, detectarTipoPix } from '@/lib/validarPix'
@@ -383,27 +383,19 @@ function JogosPageContent() {
     }
   }
 
-  if (loadingBolao) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <div className="w-8 h-8 border-2 border-blue-700 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-gray-500">Verificando bolão ativo...</p>
-        </div>
-      </div>
-    )
-  }
+  if (loadingBolao) return <Carregando texto="Verificando bolão ativo" />
 
   if (!bolaoAtivo) {
     return (
-      <div className="max-w-lg mx-auto mt-16 text-center">
-        <AlertCircle className="h-12 w-12 text-yellow-500 mx-auto mb-4" />
-        <h2 className="text-xl font-bold text-gray-900">Nenhum bolão aberto</h2>
-        <p className="text-gray-500 mt-2 mb-6">É necessário ter um bolão aberto para incluir jogos.</p>
-        <Link href="/boloes/novo">
-          <Button><Layers className="h-4 w-4" />Criar Bolão</Button>
-        </Link>
-      </div>
+      <Card>
+        <Vazio
+          icone={Ticket}
+          titulo="Nenhum bolão aberto"
+          acao={<Button asChild variant="outline"><Link href="/dashboard">Voltar ao início</Link></Button>}
+        >
+          É necessário ter um bolão aberto para incluir jogos.
+        </Vazio>
+      </Card>
     )
   }
 
@@ -411,16 +403,8 @@ function JogosPageContent() {
   const qtdNumeros = bolaoAtivo.qtd_numeros ?? MODALIDADE_CONFIG[modalidade].minQtd
   const qtdJogosMax = bolaoAtivo.qtd_jogos ?? 99
 
-  const clover = <FaClover className="text-3xl shrink-0" style={{ color: 'rgba(255,255,255,0.85)' }} />
-
-  const MODALIDADE_META: Record<string, { cor: string; icone: ReactNode }> = {
-    'Lotofácil':  { cor: '#91278F', icone: clover },
-    'Mega-Sena':  { cor: '#00A651', icone: clover },
-    'Quina':      { cor: '#2E3192', icone: clover },
-    'Dupla Sena': { cor: '#A62B43', icone: clover },
-  }
-  const meta = MODALIDADE_META[modalidade] ?? { cor: '#6B7280', icone: clover }
-  const cor = meta.cor
+  const cor = corModalidade(modalidade)
+  const prazo = prazoApostas(bolaoAtivo)
 
   return (
     <>
@@ -436,78 +420,34 @@ function JogosPageContent() {
       onUsar={nums => { setSelecionados(nums); setGloboAberto(false) }}
     />
     <div className="space-y-4 sm:space-y-6">
-      {/* Banner da modalidade */}
-      <div
-        className="rounded-xl sm:rounded-2xl overflow-hidden"
-        style={{ border: `1.5px solid ${cor}35` }}
-      >
-        <div className="px-4 sm:px-6 py-3 sm:py-4" style={{ background: cor }}>
-          {/* Nome + concurso */}
-          <div className="flex items-center justify-between gap-3 mb-2.5 sm:mb-4">
-            <div>
-              <p
-                className="text-xs font-bold uppercase tracking-widest mb-1 sm:mb-2"
-                style={{ color: 'rgba(255,255,255,0.6)' }}
-              >
-                Incluir Jogos
-              </p>
-              <div className="flex items-center gap-2">
-                {meta.icone}
-                <h1 className="text-white text-lg sm:text-2xl font-black tracking-tight leading-none">
-                  {modalidade}
-                </h1>
-              </div>
-            </div>
-            <div className="text-right shrink-0">
-              <p
-                className="text-xs font-bold uppercase tracking-widest mb-1"
-                style={{ color: 'rgba(255,255,255,0.6)' }}
-              >
-                Concurso
-              </p>
-              <p className="text-white font-black leading-none text-2xl sm:text-4xl">
-                #{bolaoAtivo.concurso}
-              </p>
-            </div>
-          </div>
-          {/* Sorteio + prêmio */}
-          <div
-            className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 sm:pt-3"
-            style={{ borderTop: '1px solid rgba(255,255,255,0.2)' }}
-          >
-            <div>
-              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.55)' }}>Sorteio</p>
-              <p className="text-white font-semibold text-xs sm:text-sm">
-                {formatDate(bolaoAtivo.data_sorteio)}{bolaoAtivo.hora_sorteio ? ` · ${bolaoAtivo.hora_sorteio}` : ''}
-              </p>
-            </div>
-            {prazoApostas(bolaoAtivo) && (<>
-              <div className="hidden sm:block h-6 w-px" style={{ background: 'rgba(255,255,255,0.2)' }} />
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.55)' }}>Apostas até</p>
-                <p className="text-white font-semibold text-xs sm:text-sm flex items-center gap-1">
-                  {apostasAbertas(bolaoAtivo) ? <Clock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-                  {formatarPrazo(prazoApostas(bolaoAtivo)!)}{!apostasAbertas(bolaoAtivo) && ' · encerradas'}
-                </p>
-              </div>
-            </>)}
-            <div className="hidden sm:block h-6 w-px" style={{ background: 'rgba(255,255,255,0.2)' }} />
-            <div>
-              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.55)' }}>Prêmio Estimado</p>
-              <p className="text-white font-semibold text-xs sm:text-sm">{formatBRL(bolaoAtivo.valor_premio_inicial)}</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Identificação do bolão */}
+      <Card className="overflow-hidden">
+        <CabecalhoBolao nivel="h1" modalidade={modalidade} concurso={bolaoAtivo.concurso} legenda="Incluir jogos" />
+        <CardContent className="pt-4 sm:pt-4">
+          <Dados itens={[
+            { rotulo: 'Sorteio', valor: `${formatDate(bolaoAtivo.data_sorteio)}${bolaoAtivo.hora_sorteio ? `, ${bolaoAtivo.hora_sorteio.slice(0, 5)}` : ''}` },
+            ...(prazo ? [{
+              rotulo: 'Apostas até',
+              valor: (
+                <span className={`inline-flex items-center gap-1.5 ${apostasAbertas(bolaoAtivo) ? '' : 'text-red-700'}`}>
+                  {apostasAbertas(bolaoAtivo) ? <Clock className="h-3.5 w-3.5" aria-hidden /> : <Lock className="h-3.5 w-3.5" aria-hidden />}
+                  {formatarPrazo(prazo)}{!apostasAbertas(bolaoAtivo) && ' (encerradas)'}
+                </span>
+              ),
+            }] : []),
+            { rotulo: 'Prêmio estimado', valor: formatBRL(bolaoAtivo.valor_premio_inicial) },
+          ]} />
+        </CardContent>
+      </Card>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {/* Formulário */}
-        <div className="xl:col-span-2 space-y-4">
+        <div className="lg:col-span-2 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <Ticket className="h-4 w-4 text-blue-700" />
-                Novo Jogo
+                Novo jogo
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -544,14 +484,14 @@ function JogosPageContent() {
                   <Input
                     value={nextSeq}
                     readOnly
-                    className="bg-gray-50 text-gray-500 font-mono cursor-not-allowed"
+                    className="bg-slate-50 text-slate-500 font-mono cursor-not-allowed"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <Label className="flex items-center gap-1.5">
-                  <QrCode className="h-3.5 w-3.5 text-gray-400" />
+                  <QrCode className="h-3.5 w-3.5 text-slate-400" />
                   Chave PIX do participante *
                   {chavePix.trim() && (() => {
                     const tipo = detectarTipoPix(chavePix)
@@ -588,7 +528,7 @@ function JogosPageContent() {
 
               <div className="space-y-1.5">
                 <Label className="flex items-center gap-1.5">
-                  <Phone className="h-3.5 w-3.5 text-gray-400" />
+                  <Phone className="h-3.5 w-3.5 text-slate-400" />
                   WhatsApp para confirmação do pagamento *
                 </Label>
                 <div className="relative">
@@ -613,9 +553,9 @@ function JogosPageContent() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-slate-500">
                   {telefoneConfirmado
-                    ? '✅ Número confirmado pelo código do WhatsApp. O robô vai te chamar nele para receber o comprovante do PIX.'
+                    ? 'Número confirmado pelo código do WhatsApp. O robô vai te chamar nele para receber o comprovante do PIX.'
                     : 'Nosso robô vai te chamar nesse número para receber o comprovante do PIX.'}
                 </p>
               </div>
@@ -626,7 +566,7 @@ function JogosPageContent() {
                 style={{ background: `${cor}10`, border: `1px solid ${cor}30` }}
               >
                 <div className="flex-1" style={{ color: cor }}>
-                  <span className="font-semibold">{qtdNumeros} números</span> por jogo
+                  <span className="font-semibold">{qtdNumeros} números</span>{' por jogo'}
                   &nbsp;·&nbsp;
                   máx. <span className="font-semibold">{qtdJogosMax} jogo{qtdJogosMax > 1 ? 's' : ''}</span> por participante
                 </div>
@@ -714,9 +654,9 @@ function JogosPageContent() {
                 loading={verificando}
               >
                 <Plus className="h-4 w-4" />
-                {verificando ? 'Verificando...' : 'Adicionar à Lista'}
+                {verificando ? 'Verificando...' : 'Adicionar à lista'}
                 {!verificando && selecionados.length > 0 && selecionados.length < qtdNumeros && (
-                  <span className="text-xs text-gray-400 ml-1">({selecionados.length}/{qtdNumeros})</span>
+                  <span className="text-xs text-slate-400 ml-1">({selecionados.length}/{qtdNumeros})</span>
                 )}
               </Button>
             </CardContent>
@@ -724,13 +664,13 @@ function JogosPageContent() {
         </div>
 
         {/* Staging Area */}
-        <div className="space-y-4">
+        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <Card className={staging.length > 0 ? 'border-blue-200' : ''}>
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base flex items-center gap-2">
                   <ShoppingCart className="h-4 w-4 text-blue-700" />
-                  Lista de Jogos
+                  Lista de jogos
                 </CardTitle>
                 {staging.length > 0 && (
                   <Badge variant="default">{staging.length}</Badge>
@@ -739,8 +679,8 @@ function JogosPageContent() {
             </CardHeader>
             <CardContent>
               {staging.length === 0 ? (
-                <div className="text-center py-8 text-gray-400">
-                  <ShoppingCart className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <div className="py-8 text-center text-slate-500">
+                  <ShoppingCart className="mx-auto mb-2 h-8 w-8 text-slate-300" />
                   <p className="text-sm">Adicione jogos à lista antes de confirmar</p>
                 </div>
               ) : (
@@ -748,7 +688,7 @@ function JogosPageContent() {
                   {staging.map(jogo => (
                     <div
                       key={jogo.tempId}
-                      className="bg-gray-50 border border-gray-200 rounded-lg p-3"
+                      className="bg-slate-50 border border-slate-200 rounded-lg p-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
@@ -759,14 +699,14 @@ function JogosPageContent() {
                             >
                               #{jogo.sequencia}
                             </span>
-                            <span className="text-sm font-semibold text-gray-900 truncate">
+                            <span className="text-sm font-semibold text-slate-900 truncate">
                               {jogo.participante}
                             </span>
                           </div>
-                          <p className="text-xs text-gray-500 font-mono leading-relaxed">
+                          <p className="text-xs text-slate-500 font-mono leading-relaxed">
                             {jogo.numeros.map(n => pad2(n)).join(', ')}
                           </p>
-                          <p className="text-xs text-gray-400 mt-0.5">
+                          <p className="text-xs text-slate-400 mt-0.5">
                             {jogo.quantidade} números
                           </p>
                           {jogo.chavePix && (
@@ -778,7 +718,8 @@ function JogosPageContent() {
                         </div>
                         <button
                           onClick={() => removerDoStaging(jogo.tempId)}
-                          className="text-red-400 hover:text-red-600 transition-colors shrink-0"
+                          aria-label={`Remover jogo ${jogo.sequencia}`}
+                          className="-m-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -796,7 +737,7 @@ function JogosPageContent() {
                     <CheckCircle className="h-4 w-4" />
                     Confirmar {staging.length} Jogo{staging.length > 1 ? 's' : ''}
                   </Button>
-                  <p className="text-xs text-center text-gray-400">
+                  <p className="text-xs text-center text-slate-400">
                     Após confirmar, você verá o comprovante e o QR Code PIX
                   </p>
                 </div>
@@ -813,14 +754,7 @@ function JogosPageContent() {
 export default function JogosPage() {
   return (
     <Suspense
-      fallback={
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="w-8 h-8 border-2 border-blue-700 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-            <p className="text-gray-500">Carregando...</p>
-          </div>
-        </div>
-      }
+      fallback={<Carregando />}
     >
       <JogosPageContent />
     </Suspense>

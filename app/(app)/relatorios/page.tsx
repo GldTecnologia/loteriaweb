@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Carregando, EtiquetaModalidade, PageHeader, Vazio } from '@/components/ui/pagina'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
@@ -12,13 +14,6 @@ import type { Jogo } from '@/types'
 
 function cotaPorJogo(j: Jogo): number {
   return Number(j.bolao?.valor_cota ?? 0) / (Number(j.bolao?.qtd_jogos) || 1)
-}
-
-const MODALIDADE_COR: Record<string, string> = {
-  'Lotofácil':  '#91278F',
-  'Mega-Sena':  '#00A651',
-  'Quina':      '#2E3192',
-  'Dupla Sena': '#A62B43',
 }
 
 export default function RelatoriosPage() {
@@ -60,7 +55,7 @@ export default function RelatoriosPage() {
         fetch('/api/bilhete', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ codigo_autenticacao: codigo }),
-        }).then(r => r.json()).then(j => { if (j.enviado) toast('Comprovante enviado no WhatsApp 🎟️', 'success') }).catch(() => {})
+        }).then(r => r.json()).then(j => { if (j.enviado) toast('Comprovante enviado no WhatsApp', 'success') }).catch(() => {})
       }
     }
     setAtualizando(null)
@@ -259,82 +254,63 @@ export default function RelatoriosPage() {
     toast('PDF exportado!', 'success')
   }
 
-  const colSpan = isAdmin ? 8 : 7
-
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Relatórios</h1>
-          <p className="text-gray-500 mt-0.5 text-sm">{jogosFiltrados.length} jogos encontrados</p>
-        </div>
-        <Button variant="outline" onClick={exportarPDF} size="sm">
+      <PageHeader icone={FileText} titulo="Relatórios" descricao={`${jogosFiltrados.length} jogos encontrados`}>
+        <Button variant="outline" onClick={exportarPDF}>
           <Download className="h-4 w-4" />
           Exportar PDF
         </Button>
-      </div>
+      </PageHeader>
 
-      {/* Busca */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-        <input
-          type="text"
-          placeholder="Buscar por participante, sequência ou modalidade..."
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+        <Input
+          type="search"
+          aria-label="Buscar jogos"
+          placeholder="Participante, sequência ou modalidade"
           value={busca}
           onChange={e => setBusca(e.target.value)}
-          className="w-full h-10 pl-9 pr-4 rounded-lg border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="pl-9"
         />
       </div>
 
       {loading ? (
-        <div className="text-center py-12 text-gray-400">Carregando...</div>
+        <Carregando texto="Carregando jogos" />
       ) : (
-        <Card>
-          <CardContent className="p-0">
+        <Card className="overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="tabela">
                 <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50">
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Seq</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Participante</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Modalidade</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Números</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Cota/Jogo</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Pagamento</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600 whitespace-nowrap">Data</th>
-                    {isAdmin && <th className="px-4 py-3" />}
+                  <tr>
+                    <th>Participante</th>
+                    <th>Modalidade</th>
+                    <th>Números</th>
+                    <th>Cota</th>
+                    <th>Pagamento</th>
+                    <th className="sm:max-lg:hidden">Data</th>
+                    {isAdmin && <th><span className="sr-only">Ações</span></th>}
                   </tr>
                 </thead>
                 <tbody>
                   {jogosFiltrados.map(j => (
-                    <tr
-                      key={j.id}
-                      className={`border-b border-gray-100 transition-colors ${
-                        j.status_pagamento === 'pago' ? 'bg-green-50/40' : 'hover:bg-gray-50'
-                      }`}
-                    >
-                      <td className="px-4 py-3 font-mono font-semibold text-blue-700 whitespace-nowrap">#{j.sequencia}</td>
-                      <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">{j.participante}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <span
-                          className="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold text-white"
-                          style={{ background: MODALIDADE_COR[j.modalidade] ?? '#6B7280' }}
-                        >
-                          {j.modalidade}
-                        </span>
+                    <tr key={j.id}>
+                      <td className="titulo font-medium text-slate-900">
+                        <span>{j.participante} <span className="ml-1 font-normal tabular-nums text-slate-500">#{j.sequencia}</span></span>
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-gray-600 max-w-[180px] truncate">{j.aposta}</td>
-                      <td className="px-4 py-3 text-green-700 font-semibold whitespace-nowrap">
+                      <td data-rotulo="Modalidade"><EtiquetaModalidade modalidade={j.modalidade} /></td>
+                      <td data-rotulo="Números" className="tabular-nums text-slate-600 sm:min-w-36">{j.aposta}</td>
+                      <td data-rotulo="Cota" className="whitespace-nowrap font-medium tabular-nums text-slate-900">
                         {j.bolao ? formatBRL(cotaPorJogo(j)) : '—'}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td data-rotulo="Pagamento">
                         <Badge variant={j.status_pagamento === 'pago' ? 'success' : 'warning'}>
                           {j.status_pagamento === 'pago' ? 'Pago' : 'Pendente'}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-gray-400 whitespace-nowrap">{formatDate(j.data)}</td>
+                      <td data-rotulo="Data" className="sm:max-lg:hidden whitespace-nowrap text-slate-500">{formatDate(j.data)}</td>
                       {isAdmin && (
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="acoes whitespace-nowrap sm:text-right">
                           {j.status_pagamento === 'pendente' ? (
                             <Button
                               size="sm"
@@ -342,7 +318,7 @@ export default function RelatoriosPage() {
                               loading={atualizando === j.id}
                               onClick={() => alterarPagamento(j.id, 'pago')}
                             >
-                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <CheckCircle2 className="h-4 w-4" />
                               Pago
                             </Button>
                           ) : (
@@ -351,7 +327,7 @@ export default function RelatoriosPage() {
                               variant="ghost"
                               loading={atualizando === j.id}
                               onClick={() => alterarPagamento(j.id, 'pendente')}
-                              className="text-gray-400 hover:text-red-500"
+                              className="text-slate-400 hover:text-red-500"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                               Estornar
@@ -363,16 +339,14 @@ export default function RelatoriosPage() {
                   ))}
                   {jogosFiltrados.length === 0 && (
                     <tr>
-                      <td colSpan={colSpan} className="text-center py-12 text-gray-400">
-                        <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                        Nenhum jogo encontrado
+                      <td colSpan={isAdmin ? 7 : 6} className="vazio">
+                        <Vazio icone={FileText} titulo="Nenhum jogo encontrado" />
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
-          </CardContent>
         </Card>
       )}
     </div>

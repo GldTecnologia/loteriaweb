@@ -10,9 +10,10 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
+import { Aviso, Interruptor, PageHeader } from '@/components/ui/pagina'
 import { isAdminEmail } from '@/lib/auth'
 import { formatBRL, normalizarTelefone } from '@/lib/utils'
-import { Users, Plus, Trash2, Save, Send, CheckCircle, Undo2, XCircle, AlertTriangle, Pencil, X, AlarmClock } from 'lucide-react'
+import { Users, Plus, Trash2, Save, Send, CheckCircle, Undo2, XCircle, Pencil, X, AlarmClock } from 'lucide-react'
 
 interface Grupo { nome: string; modalidades: string[] }
 interface Participante { id: number; nome_grupo: string; nome: string; telefone: string; cotas: number; ativo: boolean }
@@ -187,43 +188,37 @@ export default function ParticipantesPage() {
   }
 
   return (
-    <div className="space-y-5 max-w-5xl">
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Users className="h-6 w-6 text-blue-700" />
-            Participantes dos Grupos
-          </h1>
-          <p className="text-gray-500 mt-1 text-sm">
-            Quem participa de cada bolão mensal, a parte de cada um no rateio e o controle das cobranças individuais.
-          </p>
-        </div>
+    <div className="space-y-6">
+      <PageHeader
+        icone={Users}
+        titulo="Participantes dos grupos"
+        descricao="Quem participa de cada bolão mensal, a parte de cada um no rateio e o controle das cobranças individuais."
+      >
         <Select value={grupo} onValueChange={v => { setGrupo(v); setEditando(null); setForm({ nome: '', telefone: '', cotas: '1' }) }}>
-          <SelectTrigger className="w-[240px]"><SelectValue placeholder="Escolha o grupo" /></SelectTrigger>
+          <SelectTrigger className="w-full min-w-56 sm:w-60"><SelectValue placeholder="Escolha o grupo" /></SelectTrigger>
           <SelectContent>
             {grupos.map(g => <SelectItem key={g.nome} value={g.nome}>{g.nome}</SelectItem>)}
           </SelectContent>
         </Select>
-      </div>
+      </PageHeader>
 
       {erroMigration && (
-        <div className="flex gap-2 rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-800">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+        <Aviso>
           Rode o arquivo <code>MIGRATION_MENSAL.sql</code> no Supabase para usar o cadastro de participantes.
-        </div>
+        </Aviso>
       )}
 
       {/* Participantes */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Participantes — {grupo || '…'}</CardTitle>
+          <CardTitle className="text-base">Participantes{grupo && ` de ${grupo}`}</CardTitle>
           <CardDescription>
             Na renovação, o valor a pagar é dividido pela soma das cotas ({totalCotas || 0}) e cada pessoa recebe
             a cobrança no privado com o PIX dela. Sem ninguém cadastrado, vale a regra antiga (só mensagem no grupo).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-[1fr_200px_100px_auto] gap-3 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_200px_100px_auto] gap-3 items-end">
             <div className="space-y-1">
               <Label className="text-xs">Nome</Label>
               <Input placeholder="Nome e sobrenome" value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value.toUpperCase() })} />
@@ -250,41 +245,39 @@ export default function ParticipantesPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
-            <table className="w-full text-sm">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="tabela">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-200 text-xs text-gray-600">
-                  <th className="text-left px-3 py-2">Nome</th>
-                  <th className="text-left px-3 py-2">WhatsApp</th>
-                  <th className="text-left px-3 py-2">Cotas</th>
-                  <th className="text-left px-3 py-2">Situação</th>
-                  <th className="px-3 py-2"></th>
+                <tr>
+                  <th>Nome</th>
+                  <th>WhatsApp</th>
+                  <th>Cotas</th>
+                  <th>Situação</th>
+                  <th><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
               <tbody>
                 {participantes.map(p => (
-                  <tr key={p.id} className={`border-b border-gray-100 ${p.ativo ? '' : 'opacity-50'}`}>
-                    <td className="px-3 py-2 font-medium">{p.nome}</td>
-                    <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{fmtTel(p.telefone)}</td>
-                    <td className="px-3 py-2 font-mono">{Number(p.cotas)}</td>
-                    <td className="px-3 py-2">
-                      <button onClick={() => alternarAtivo(p)}>
-                        <Badge variant={p.ativo ? 'success' : 'secondary'}>{p.ativo ? 'Ativo' : 'Inativo'}</Badge>
-                      </button>
+                  <tr key={p.id} className={p.ativo ? '' : 'bg-slate-50'}>
+                    <td className="titulo font-medium text-slate-900">{p.nome}</td>
+                    <td data-rotulo="WhatsApp" className="whitespace-nowrap tabular-nums text-slate-600">{fmtTel(p.telefone)}</td>
+                    <td data-rotulo="Cotas" className="tabular-nums">{Number(p.cotas)}</td>
+                    <td data-rotulo="Situação">
+                      <Interruptor ligado={p.ativo} onChange={() => alternarAtivo(p)} rotulo={p.ativo ? 'Ativo' : 'Inativo'} />
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <button className="text-blue-600 hover:text-blue-800 mr-3" title="Editar"
+                    <td className="acoes whitespace-nowrap sm:text-right">
+                      <Button variant="ghost" size="icon" className="text-blue-700" title="Editar" aria-label={`Editar ${p.nome}`}
                         onClick={() => { setEditando(p); setForm({ nome: p.nome, telefone: p.telefone, cotas: String(p.cotas) }) }}>
                         <Pencil className="h-4 w-4" />
-                      </button>
-                      <button className="text-red-400 hover:text-red-600" title="Excluir" onClick={() => excluir(p)}>
+                      </Button>
+                      <Button variant="ghost" size="icon" className="text-slate-400 hover:text-red-600" title="Excluir" aria-label={`Excluir ${p.nome}`} onClick={() => excluir(p)}>
                         <Trash2 className="h-4 w-4" />
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}
                 {!participantes.length && (
-                  <tr><td colSpan={5} className="text-center py-8 text-gray-400">
+                  <tr><td colSpan={5} className="vazio py-8! text-center text-slate-500">
                     {carregando ? 'Carregando…' : 'Nenhum participante cadastrado neste grupo'}
                   </td></tr>
                 )}
@@ -297,7 +290,7 @@ export default function ParticipantesPage() {
       {/* Controle de pagamento */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Controle de Pagamento</CardTitle>
+          <CardTitle className="text-base">Controle de pagamento</CardTitle>
           <CardDescription>
             Cobranças individuais geradas na renovação. O robô dá baixa sozinho quando a pessoa encaminha o comprovante.
             Pendente há {ATRASO_APOS_DIAS}+ dias vira atrasado e recebe lembrete a cada 2 dias (até {LEMBRETES_MAX}x, das 10h às 20h).
@@ -310,52 +303,52 @@ export default function ParticipantesPage() {
             return (
               <div key={ciclo} className="space-y-2">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <p className="font-semibold text-gray-800 text-sm">{ciclo}</p>
-                  <p className="text-xs text-gray-500">
+                  <p className="font-semibold text-slate-800 text-sm">{ciclo}</p>
+                  <p className="text-xs text-slate-500">
                     {pagos.length}/{validas.length} pagos · {formatBRL(pagos.reduce((s, c) => s + Number(c.valor), 0))} de {formatBRL(validas.reduce((s, c) => s + Number(c.valor), 0))}
                   </p>
                 </div>
-                <div className="overflow-x-auto rounded-xl border border-gray-200">
-                  <table className="w-full text-sm">
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="tabela">
                     <thead>
-                      <tr className="bg-gray-50 border-b border-gray-200 text-xs text-gray-600">
-                        <th className="text-left px-3 py-2">Participante</th>
-                        <th className="text-left px-3 py-2">Valor</th>
-                        <th className="text-left px-3 py-2">Status</th>
-                        <th className="text-left px-3 py-2">Cobrado / Pago</th>
-                        <th className="px-3 py-2"></th>
+                      <tr>
+                        <th>Participante</th>
+                        <th>Valor</th>
+                        <th>Status</th>
+                        <th>Cobrado / Pago</th>
+                        <th><span className="sr-only">Ações</span></th>
                       </tr>
                     </thead>
                     <tbody>
                       {lista.map(c => (
-                        <tr key={c.id} className={`border-b border-gray-100 ${c.status === 'pago' ? 'bg-green-50/40' : atrasada(c) ? 'bg-red-50/50' : ''}`}>
-                          <td className="px-3 py-2 font-medium">{c.participante}</td>
-                          <td className="px-3 py-2 font-mono">{formatBRL(Number(c.valor))}</td>
-                          <td className="px-3 py-2">
+                        <tr key={c.id} className={atrasada(c) ? 'bg-red-50/60' : ''}>
+                          <td className="titulo font-medium text-slate-900">{c.participante}</td>
+                          <td data-rotulo="Valor" className="whitespace-nowrap tabular-nums">{formatBRL(Number(c.valor))}</td>
+                          <td data-rotulo="Situação">
                             {atrasada(c)
                               ? <Badge variant="destructive">Atrasado · {diasAtraso(c)} dia{diasAtraso(c) === 1 ? '' : 's'}</Badge>
                               : <Badge variant={STATUS[c.status].variant}>{STATUS[c.status].texto}</Badge>}
                           </td>
-                          <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">
+                          <td data-rotulo="Cobrado / pago" className="text-xs text-slate-500">
                             {fmtData(c.ultima_cobranca_em)} · {Math.max(0, c.mensagens_enviadas - 1)}/{LEMBRETES_MAX} lembretes{c.pago_em ? ` · pago ${fmtData(c.pago_em)}` : ''}
                           </td>
-                          <td className="px-3 py-2 text-right whitespace-nowrap space-x-1">
+                          <td className="acoes whitespace-nowrap sm:space-x-1 sm:text-right">
                             {c.status !== 'pago' && c.status !== 'cancelado' && (<>
-                              <Button size="sm" variant="outline" loading={acaoId === c.id} onClick={() => acaoCobranca(c.id, 'reenviar', false)} title="Reenviar cobrança (texto normal)">
+                              <Button size="sm" variant="outline" loading={acaoId === c.id} onClick={() => acaoCobranca(c.id, 'reenviar', false)} title="Reenviar cobrança (texto normal)" aria-label="Reenviar cobrança (texto normal)">
                                 <Send className="h-3.5 w-3.5" />
                               </Button>
-                              <Button size="sm" variant="outline" disabled={acaoId === c.id} onClick={() => acaoCobranca(c.id, 'reenviar', true)} title="Cobrar atraso (texto de atraso)" className="text-orange-600">
+                              <Button size="sm" variant="outline" disabled={acaoId === c.id} onClick={() => acaoCobranca(c.id, 'reenviar', true)} title="Cobrar atraso (texto de atraso)" aria-label="Cobrar atraso (texto de atraso)" className="text-orange-600">
                                 <AlarmClock className="h-3.5 w-3.5" />
                               </Button>
-                              <Button size="sm" variant="outline" onClick={() => acaoCobranca(c.id, 'marcar_pago')} title="Marcar como pago" className="text-green-700">
+                              <Button size="sm" variant="outline" onClick={() => acaoCobranca(c.id, 'marcar_pago')} title="Marcar como pago" aria-label="Marcar como pago" className="text-green-700">
                                 <CheckCircle className="h-3.5 w-3.5" />
                               </Button>
-                              <Button size="sm" variant="outline" onClick={() => acaoCobranca(c.id, 'cancelar')} title="Cancelar cobrança" className="text-red-500">
+                              <Button size="sm" variant="outline" onClick={() => acaoCobranca(c.id, 'cancelar')} title="Cancelar cobrança" aria-label="Cancelar cobrança" className="text-red-500">
                                 <XCircle className="h-3.5 w-3.5" />
                               </Button>
                             </>)}
                             {c.status === 'pago' && (
-                              <Button size="sm" variant="outline" onClick={() => acaoCobranca(c.id, 'marcar_pendente')} title="Voltar para pendente">
+                              <Button size="sm" variant="outline" onClick={() => acaoCobranca(c.id, 'marcar_pendente')} title="Voltar para pendente" aria-label="Voltar para pendente">
                                 <Undo2 className="h-3.5 w-3.5" />
                               </Button>
                             )}
@@ -368,12 +361,12 @@ export default function ParticipantesPage() {
               </div>
             )
           })}
-          {!ciclos.length && <p className="text-sm text-gray-400">Nenhuma cobrança individual ainda. Elas são criadas na próxima renovação.</p>}
+          {!ciclos.length && <p className="text-sm text-slate-400">Nenhuma cobrança individual ainda. Elas são criadas na próxima renovação.</p>}
 
           {/* Cobrança avulsa */}
-          <div className="rounded-xl border border-dashed border-gray-300 p-4 space-y-3">
-            <p className="text-sm font-semibold text-gray-700">Enviar cobrança agora (fora da renovação / teste)</p>
-            <div className="grid grid-cols-1 sm:grid-cols-[180px_140px_170px_auto] gap-3 items-end">
+          <div className="rounded-xl border border-dashed border-slate-300 p-4 space-y-3">
+            <p className="text-sm font-semibold text-slate-700">Enviar cobrança agora (fora da renovação / teste)</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-[180px_140px_170px_auto] gap-3 items-end">
               <div className="space-y-1">
                 <Label className="text-xs">Modalidade</Label>
                 <Select value={avulsa.modalidade || modalidades[0] || ''} onValueChange={v => setAvulsa({ ...avulsa, modalidade: v })}>
@@ -390,16 +383,16 @@ export default function ParticipantesPage() {
                 <Select value={avulsa.tipo} onValueChange={v => setAvulsa({ ...avulsa, tipo: v as 'normal' | 'atraso' })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="normal">🔔 Cobrança normal</SelectItem>
-                    <SelectItem value="atraso">⏰ Em atraso</SelectItem>
+                    <SelectItem value="normal">Cobrança normal</SelectItem>
+                    <SelectItem value="atraso">Em atraso</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <Button onClick={enviarAvulsa} loading={enviandoAvulsa} disabled={!participantes.some(p => p.ativo)}>
+              <Button className="sm:max-lg:col-span-full" onClick={enviarAvulsa} loading={enviandoAvulsa} disabled={!participantes.some(p => p.ativo)}>
                 <Send className="h-4 w-4" /> Enviar para {participantes.filter(p => p.ativo).length} participante(s)
               </Button>
             </div>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-slate-400">
               Cada participante ativo recebe no privado o PIX de (valor por cota × cotas) e o pedido do comprovante.
               Para testar, cadastre só você no grupo e use R$ 0,01.
             </p>

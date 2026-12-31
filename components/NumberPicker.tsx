@@ -1,5 +1,6 @@
 'use client'
 
+import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Modalidade } from '@/types'
 import { MODALIDADE_CONFIG } from '@/types'
@@ -26,7 +27,7 @@ export function NumberPicker({ modalidade, quantidade, selecionados, onChange }:
 
   return (
     <div>
-      <div className="grid gap-1 sm:gap-1.5 grid-cols-8 sm:grid-cols-10">
+      <div className="grid gap-1.5 sm:gap-2 grid-cols-7 min-[420px]:grid-cols-8 sm:grid-cols-10">
         {Array.from({ length: config.max }, (_, i) => i + 1).map(n => {
           const selected = selecionados.includes(n)
           return (
@@ -36,12 +37,12 @@ export function NumberPicker({ modalidade, quantidade, selecionados, onChange }:
               onClick={() => toggle(n)}
               disabled={!selected && selecionados.length >= quantidade}
               className={cn(
-                'aspect-square rounded-full text-xs font-bold transition-all duration-150 border',
+                'aspect-square rounded-full border text-sm font-semibold tabular-nums transition-colors',
                 selected
-                  ? 'bg-blue-700 text-white border-blue-700 scale-110 shadow-md'
+                  ? 'bg-blue-700 text-white border-blue-700'
                   : selecionados.length >= quantidade
-                  ? 'bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed'
-                  : 'bg-white text-gray-700 border-gray-300 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700'
+                  ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700'
               )}
             >
               {String(n).padStart(2, '0')}
@@ -50,12 +51,12 @@ export function NumberPicker({ modalidade, quantidade, selecionados, onChange }:
         })}
       </div>
       <div className="flex items-center justify-between mt-3 text-sm">
-        <span className="text-gray-500">
-          Selecionados: <strong className="text-gray-900">{selecionados.length}</strong> / {quantidade}
+        <span className="text-slate-500">
+          Selecionados: <strong className="text-slate-900">{selecionados.length}</strong> / {quantidade}
         </span>
         {selecionados.length === quantidade && (
           <span className="text-green-600 font-semibold flex items-center gap-1">
-            ✓ Completo
+            <Check className="h-4 w-4" aria-hidden /> Completo
           </span>
         )}
       </div>

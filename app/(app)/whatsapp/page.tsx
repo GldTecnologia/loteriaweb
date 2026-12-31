@@ -9,9 +9,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/toast'
+import { Aviso, PageHeader, Vazio } from '@/components/ui/pagina'
 import {
   MessageSquare, Wifi, WifiOff, RefreshCw, Send, Plus, Trash2,
-  CheckCircle, Smartphone, RotateCcw,
+  Smartphone, RotateCcw,
 } from 'lucide-react'
 
 interface GrupoConfig {
@@ -106,16 +107,13 @@ export default function WhatsAppPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">WhatsApp</h1>
-        <p className="text-gray-500 mt-1">Gerencie a conexão e os grupos de notificação</p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader icone={Smartphone} titulo="WhatsApp" descricao="Conexão do robô e grupos que recebem notificações" />
 
       {/* Status */}
-      <Card className={status.conectado ? 'border-green-200' : 'border-yellow-200'}>
+      <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${status.conectado ? 'bg-green-100' : 'bg-yellow-100'}`}>
                 {status.conectado
@@ -123,11 +121,11 @@ export default function WhatsAppPage() {
                   : <WifiOff className="h-5 w-5 text-yellow-700" />}
               </div>
               <div>
-                <CardTitle>Status da Conexão</CardTitle>
+                <CardTitle>Conexão</CardTitle>
                 <CardDescription>
                   {loadingStatus ? 'Verificando...' : status.conectado
                     ? 'WhatsApp conectado e funcionando'
-                    : status.qr ? 'QR Code disponível — escaneie para conectar' : 'Aguardando QR Code...'}
+                    : status.qr ? 'QR Code disponível: escaneie para conectar' : 'Aguardando QR Code...'}
                 </CardDescription>
               </div>
             </div>
@@ -135,13 +133,14 @@ export default function WhatsAppPage() {
               <Badge variant={status.conectado ? 'success' : 'warning'}>
                 {status.conectado ? 'Conectado' : status.qr ? 'QR Pronto' : 'Aguardando'}
               </Badge>
-              <Button variant="ghost" size="icon" onClick={fetchStatus} title="Atualizar">
+              <Button variant="ghost" size="icon" onClick={fetchStatus} title="Atualizar" aria-label="Atualizar">
                 <RefreshCw className={`h-4 w-4 ${loadingStatus ? 'animate-spin' : ''}`} />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
                 title="Limpar sessão e gerar novo QR"
+                aria-label="Limpar sessão e gerar novo QR"
                 onClick={async () => {
                   if (!confirm('Limpar sessão? Será necessário escanear o QR novamente.')) return
                   await fetch('/api/whatsapp-reiniciar', { method: 'POST' })
@@ -160,7 +159,7 @@ export default function WhatsAppPage() {
           <CardContent>
             {status.qr ? (
               <div className="flex flex-col sm:flex-row items-center gap-6">
-                <div className="p-3 bg-white border-2 border-gray-200 rounded-2xl shadow-inner shrink-0">
+                <div className="p-3 bg-white border-2 border-slate-200 rounded-2xl shadow-inner shrink-0">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={status.qr} alt="QR Code WhatsApp" className="w-56 h-56" />
                 </div>
@@ -169,42 +168,31 @@ export default function WhatsAppPage() {
                     <Smartphone className="h-5 w-5" />
                     <span className="font-semibold">QR Code disponível!</span>
                   </div>
-                  <ol className="space-y-2 text-sm text-gray-600">
+                  <ol className="space-y-2 text-sm text-slate-600">
                     <li className="flex items-start gap-2">
-                      <span className="bg-blue-800 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0">1</span>
+                      <span className="bg-blue-700 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0">1</span>
                       Abra o WhatsApp no celular
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="bg-blue-800 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0">2</span>
-                      Vá em <strong>Configurações → Aparelhos conectados</strong>
+                      <span className="bg-blue-700 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0">2</span>
+                      <span>Vá em <strong>Configurações → Aparelhos conectados</strong></span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="bg-blue-800 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0">3</span>
-                      Toque em <strong>Conectar aparelho</strong>
+                      <span className="bg-blue-700 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0">3</span>
+                      <span>Toque em <strong>Conectar aparelho</strong></span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="bg-blue-800 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0">4</span>
-                      Escaneie o QR ao lado
+                      <span className="bg-blue-700 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shrink-0">4</span>
+                      Escaneie o QR Code desta tela
                     </li>
                   </ol>
-                  <p className="text-xs text-gray-400">O QR atualiza automaticamente. Se expirar, clique em <strong>Atualizar</strong>.</p>
+                  <p className="text-xs text-slate-400">O QR atualiza automaticamente. Se expirar, clique em <strong>Atualizar</strong>.</p>
                 </div>
               </div>
             ) : (
-              <div className="text-center py-6 text-gray-400 space-y-2">
-                <WifiOff className="h-10 w-10 mx-auto opacity-40" />
-                <p className="text-sm font-medium text-gray-600">Aguardando QR Code...</p>
-                <p className="text-xs text-gray-400">
-                  Certifique-se de que o servidor está rodando na pasta{' '}
-                  <code className="bg-gray-100 px-1 rounded text-gray-600">loteria-app/</code>:
-                </p>
-                <code className="inline-block mt-1 bg-gray-100 rounded-lg px-3 py-2 text-xs text-gray-700 font-mono">
-                  npm run start
-                </code>
-                <p className="text-xs text-gray-400 mt-2">
-                  O QR aparecerá aqui e também no terminal do servidor.
-                </p>
-              </div>
+              <Vazio icone={WifiOff} titulo="Aguardando QR Code">
+                Leva alguns segundos. Se demorar, use o botão de reiniciar a sessão acima.
+              </Vazio>
             )}
           </CardContent>
         )}
@@ -212,10 +200,7 @@ export default function WhatsAppPage() {
         {/* Conectado */}
         {status.conectado && (
           <CardContent>
-            <div className="flex items-center gap-3 text-green-700 bg-green-50 rounded-lg p-3">
-              <CheckCircle className="h-5 w-5 shrink-0" />
-              <p className="text-sm font-medium">WhatsApp pronto para enviar mensagens aos grupos configurados.</p>
-            </div>
+            <Aviso tipo="sucesso">WhatsApp pronto para enviar mensagens aos grupos configurados.</Aviso>
           </CardContent>
         )}
       </Card>
@@ -225,13 +210,13 @@ export default function WhatsAppPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MessageSquare className="h-5 w-5 text-blue-700" />
-            Grupos de Notificação
+            Grupos de notificação
           </CardTitle>
           <CardDescription>Configure os grupos que receberão notificações automáticas</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-3">
-            <p className="text-sm font-semibold text-gray-700">Adicionar Grupo</p>
+          <div className="rounded-xl bg-slate-50 p-4 space-y-3">
+            <p className="text-sm font-semibold text-slate-700">Adicionar Grupo</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Nome do Grupo</Label>
@@ -256,7 +241,7 @@ export default function WhatsAppPage() {
                 <select
                   value={novoGrupo.modalidade}
                   onChange={e => setNovoGrupo(prev => ({ ...prev, modalidade: e.target.value }))}
-                  className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   {MODALIDADES.map(m => <option key={m} value={m}>{m}</option>)}
                 </select>
@@ -266,29 +251,26 @@ export default function WhatsAppPage() {
               <Plus className="h-4 w-4" />
               Adicionar Grupo
             </Button>
-            <p className="text-xs text-gray-400">
-              O JID dos grupos aparece no terminal do servidor assim que o WhatsApp conectar.
+            <p className="text-xs text-slate-400">
+              O JID dos grupos aparece no log do servidor assim que o WhatsApp conecta.
             </p>
           </div>
 
           {grupos.length === 0 ? (
-            <div className="text-center py-6 text-gray-400">
-              <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-50" />
-              <p className="text-sm">Nenhum grupo configurado ainda.</p>
-            </div>
+            <Vazio icone={MessageSquare} titulo="Nenhum grupo configurado" />
           ) : (
             <div className="space-y-3">
               {grupos.map(grupo => (
                 <div
                   key={grupo.jid}
-                  className="flex items-center gap-3 p-3 bg-white border border-gray-200 rounded-xl hover:border-blue-200 transition-colors"
+                  className="flex items-center gap-3 p-3 bg-white border border-slate-200 rounded-xl hover:border-blue-200 transition-colors"
                 >
                   <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center shrink-0">
                     <MessageSquare className="h-5 w-5 text-green-700" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900 text-sm">{grupo.nome}</p>
-                    <p className="text-xs text-gray-400 font-mono truncate">{grupo.jid}</p>
+                    <p className="font-semibold text-slate-900 text-sm">{grupo.nome}</p>
+                    <p className="text-xs text-slate-400 font-mono truncate">{grupo.jid}</p>
                     <span className="inline-flex items-center rounded-full bg-blue-50 text-blue-700 px-2 py-0.5 text-xs font-medium mt-0.5">
                       {grupo.modalidade}
                     </span>
@@ -304,7 +286,7 @@ export default function WhatsAppPage() {
                     >
                       <Send className="h-4 w-4 text-blue-600" />
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => removerGrupo(grupo.jid)}>
+                    <Button variant="ghost" size="sm" aria-label={`Remover grupo ${grupo.nome}`} onClick={() => removerGrupo(grupo.jid)}>
                       <Trash2 className="h-4 w-4 text-red-400" />
                     </Button>
                   </div>

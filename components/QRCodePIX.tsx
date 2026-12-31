@@ -72,19 +72,19 @@ export function QRCodePIX({ jogo, participantes = 1, onClose }: QRCodePIXProps) 
   if (!bolao) return null
 
   return (
-    <div className="bg-white border-2 border-green-200 rounded-2xl p-6 shadow-lg">
+    <div className="no-print rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
             <QrCode className="h-4 w-4 text-green-700" />
           </div>
           <div>
-            <h3 className="font-bold text-gray-900">Pagamento PIX</h3>
-            <p className="text-xs text-gray-500">Escaneie para pagar sua cota</p>
+            <h3 className="font-bold text-slate-900">Pagamento PIX</h3>
+            <p className="text-xs text-slate-500">Escaneie para pagar sua cota</p>
           </div>
         </div>
         {onClose && (
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <button onClick={onClose} aria-label="Fechar" className="-m-2 p-2 text-slate-400 hover:text-slate-600">
             <X className="h-5 w-5" />
           </button>
         )}
@@ -94,11 +94,11 @@ export function QRCodePIX({ jogo, participantes = 1, onClose }: QRCodePIXProps) 
         {/* QR Code */}
         <div className="shrink-0">
           {loading ? (
-            <div className="w-40 h-40 bg-gray-100 rounded-xl flex items-center justify-center">
+            <div className="w-40 h-40 bg-slate-100 rounded-xl flex items-center justify-center">
               <div className="w-6 h-6 border-2 border-blue-700 border-t-transparent rounded-full animate-spin" />
             </div>
           ) : qrDataUrl ? (
-            <div className="p-3 bg-white border-2 border-gray-100 rounded-xl shadow-inner">
+            <div className="p-3 bg-white border-2 border-slate-100 rounded-xl shadow-inner">
               <img src={qrDataUrl} alt="QR Code PIX" className="w-36 h-36" />
             </div>
           ) : (
@@ -110,30 +110,30 @@ export function QRCodePIX({ jogo, participantes = 1, onClose }: QRCodePIXProps) 
 
         {/* Info */}
         <div className="flex-1 space-y-3 w-full">
-          <div className="bg-gray-50 rounded-lg p-3">
-            <p className="text-xs text-gray-500 font-medium">Valor a pagar</p>
+          <div className="bg-slate-50 rounded-lg p-3">
+            <p className="text-xs text-slate-500 font-medium">Valor a pagar</p>
             <p className="text-2xl font-bold text-green-700">{formatBRL(valor)}</p>
             {participantes > 1 && (
-              <p className="text-xs text-gray-500">{participantes} participantes × {formatBRL(bolao.valor_cota)}</p>
+              <p className="text-xs text-slate-500">{participantes} participantes × {formatBRL(bolao.valor_cota)}</p>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div>
-              <p className="text-xs text-gray-500">Participante</p>
-              <p className="font-semibold text-gray-900">{jogo.participante}</p>
+              <p className="text-xs text-slate-500">Participante</p>
+              <p className="font-semibold text-slate-900">{jogo.participante}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500">Sequência</p>
-              <p className="font-semibold font-mono text-gray-900">#{jogo.sequencia}</p>
+              <p className="text-xs text-slate-500">Sequência</p>
+              <p className="font-semibold font-mono text-slate-900">#{jogo.sequencia}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500">Modalidade</p>
-              <p className="font-semibold text-gray-900">{jogo.modalidade}</p>
+              <p className="text-xs text-slate-500">Modalidade</p>
+              <p className="font-semibold text-slate-900">{jogo.modalidade}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500">Concurso</p>
-              <p className="font-semibold text-gray-900">#{bolao.concurso}</p>
+              <p className="text-xs text-slate-500">Concurso</p>
+              <p className="font-semibold text-slate-900">#{bolao.concurso}</p>
             </div>
           </div>
 
@@ -162,7 +162,7 @@ export function QRCodePIX({ jogo, participantes = 1, onClose }: QRCodePIXProps) 
           </p>
         </div>
       ) : (
-        <p className="text-xs text-center text-gray-400 mt-4">
+        <p className="text-xs text-center text-slate-400 mt-4">
           Após o pagamento, o administrador confirmará sua participação.
         </p>
       )}

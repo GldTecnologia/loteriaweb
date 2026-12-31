@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
+import { PageHeader } from '@/components/ui/pagina'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -127,32 +128,19 @@ export default function NovoBolaoPage() {
   }
 
   return (
-    <div className="max-w-2xl">
-      <div className="flex items-center gap-3 mb-6">
-        <Link href="/boloes">
-          <Button variant="ghost" size="icon">
-            <ArrowLeft className="h-4 w-4" />
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader
+        titulo="Novo bolão"
+        descricao="Configure o concurso para receber apostas"
+        voltar={
+          <Button asChild variant="outline" size="icon">
+            <Link href="/boloes" aria-label="Voltar para bolões"><ArrowLeft className="h-4 w-4" /></Link>
           </Button>
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Novo Bolão</h1>
-          <p className="text-gray-500">Configure o bolão para receber apostas</p>
-        </div>
-      </div>
+        }
+      />
 
       <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
-              <Layers className="h-4 w-4 text-blue-700" />
-            </div>
-            <div>
-              <CardTitle>Dados do Bolão</CardTitle>
-              <CardDescription>Preencha as informações do concurso</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-4 sm:pt-6">
           <form onSubmit={handleSubmit} className="space-y-5">
 
             {/* Modalidade + Concurso */}
@@ -182,8 +170,8 @@ export default function NovoBolaoPage() {
             </div>
 
             {/* Configuração dos jogos */}
-            <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-4">
-              <p className="text-sm font-semibold text-gray-700">Configuração dos Jogos</p>
+            <div className="rounded-xl bg-slate-50 p-4 space-y-4">
+              <p className="text-sm font-semibold text-slate-700">Configuração dos Jogos</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label>Números por jogo *</Label>
@@ -203,7 +191,7 @@ export default function NovoBolaoPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-gray-400">Quantidade de números em cada aposta</p>
+                  <p className="text-xs text-slate-400">Quantidade de números em cada aposta</p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -216,7 +204,7 @@ export default function NovoBolaoPage() {
                     value={form.qtd_jogos}
                     onChange={e => set('qtd_jogos', e.target.value)}
                   />
-                  <p className="text-xs text-gray-400">Máximo de jogos por pessoa</p>
+                  <p className="text-xs text-slate-400">Máximo de jogos por pessoa</p>
                 </div>
               </div>
 
@@ -244,7 +232,7 @@ export default function NovoBolaoPage() {
                   value={form.hora_sorteio}
                   onChange={e => set('hora_sorteio', e.target.value)}
                 />
-                <p className="text-xs text-gray-400">Opcional — ex: 20:00</p>
+                <p className="text-xs text-slate-400">Opcional — ex: 20:00</p>
               </div>
             </div>
 
@@ -256,7 +244,7 @@ export default function NovoBolaoPage() {
                 value={form.apostas_ate}
                 onChange={e => set('apostas_ate', e.target.value)}
               />
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-slate-400">
                 Até quando os participantes podem entrar pelo WhatsApp e registrar jogos (horário de Brasília).
                 Vazio = 1 hora antes do sorteio.
               </p>
@@ -267,7 +255,7 @@ export default function NovoBolaoPage() {
               <div className="space-y-1.5">
                 <Label>Prêmio Estimado</Label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-500 pointer-events-none">R$</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500 pointer-events-none">R$</span>
                   <Input
                     inputMode="numeric"
                     placeholder="0,00"
@@ -276,13 +264,13 @@ export default function NovoBolaoPage() {
                     className="pl-9"
                   />
                 </div>
-                <p className="text-xs text-gray-400">Prêmio principal estimado da modalidade</p>
+                <p className="text-xs text-slate-400">Prêmio principal estimado da modalidade</p>
               </div>
 
               <div className="space-y-1.5">
                 <Label>Valor da Cota *</Label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-500 pointer-events-none">R$</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-500 pointer-events-none">R$</span>
                   <Input
                     inputMode="numeric"
                     placeholder="0,00"
@@ -291,7 +279,7 @@ export default function NovoBolaoPage() {
                     className="pl-9"
                   />
                 </div>
-                <p className="text-xs text-gray-400">Quanto cada participante paga</p>
+                <p className="text-xs text-slate-400">Quanto cada participante paga</p>
               </div>
             </div>
 
@@ -316,16 +304,12 @@ export default function NovoBolaoPage() {
               </div>
             )}
 
-            <div className="flex gap-3 pt-2">
-              <Button type="submit" loading={loading} size="lg" className="flex-1">
+            <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:justify-end">
+              <Button type="submit" loading={loading} size="lg" className="sm:order-2">
                 <Layers className="h-4 w-4" />
                 Criar Bolão
               </Button>
-              <Link href="/boloes">
-                <Button type="button" variant="outline" size="lg">
-                  Cancelar
-                </Button>
-              </Link>
+              <Button asChild variant="outline" size="lg"><Link href="/boloes">Cancelar</Link></Button>
             </div>
           </form>
         </CardContent>

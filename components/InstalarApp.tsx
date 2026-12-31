@@ -61,7 +61,7 @@ export function InstalarApp({ className = '' }: { className?: string }) {
     <>
       <button
         onClick={instalar}
-        className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-semibold bg-white/10 text-white hover:bg-white/20 transition-all ${className}`}
+        className={`flex items-center gap-3 w-full px-3 py-2.5 min-h-10 rounded-lg text-sm font-medium bg-blue-50 text-blue-800 hover:bg-blue-100 transition-all ${className}`}
       >
         <Smartphone className="h-4 w-4 shrink-0" />
         Instalar app
@@ -69,10 +69,10 @@ export function InstalarApp({ className = '' }: { className?: string }) {
 
       {ajudaIos && (
         <div className="fixed inset-0 z-[60] bg-black/60 flex items-end sm:items-center justify-center p-4" onClick={() => setAjudaIos(false)}>
-          <div className="bg-white rounded-2xl p-5 w-full max-w-sm space-y-4 text-gray-800" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-2xl p-5 w-full max-w-sm space-y-4 text-slate-800" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <p className="font-bold text-lg">Instalar no iPhone</p>
-              <button onClick={() => setAjudaIos(false)} className="text-gray-400"><X className="h-5 w-5" /></button>
+              <button onClick={() => setAjudaIos(false)} className="text-slate-400"><X className="h-5 w-5" /></button>
             </div>
             <ol className="space-y-3 text-sm">
               <li className="flex gap-3 items-center">
@@ -85,7 +85,7 @@ export function InstalarApp({ className = '' }: { className?: string }) {
               </li>
               <li className="flex gap-3 items-center">
                 <span className="h-7 w-7 rounded-full bg-blue-100 text-blue-800 font-bold flex items-center justify-center shrink-0">3</span>
-                <span>Toque em <b>Adicionar</b>. O ícone aparece na sua tela 🎉</span>
+                <span>Toque em <b>Adicionar</b>. O ícone aparece na sua tela.</span>
               </li>
             </ol>
           </div>

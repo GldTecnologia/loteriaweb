@@ -122,7 +122,7 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
         style={{ aspectRatio: `${LARGURA} / ${ALTURA}`, maxHeight: 'max(46dvh, calc(90dvh - 210px))' }}
       />
 
-      <p className="text-center text-sm font-medium text-gray-700">{situacao}</p>
+      <p className="text-center text-sm font-medium text-slate-700">{situacao}</p>
 
       <div className="flex flex-wrap justify-center gap-1.5 min-h-9" aria-live="polite" aria-label="Números na ordem de saída">
         {Array.from({ length: dezenas }, (_, i) => {
@@ -130,7 +130,7 @@ function Sorteio({ modalidade, dezenas, cor, onUsar }: Omit<Props, 'aberto' | 'o
           return (
             <span
               key={i}
-              className={cn('w-9 h-9 rounded-full grid place-items-center text-sm font-bold tabular-nums border', n ? 'border-black/20' : 'border-dashed border-gray-300')}
+              className={cn('w-9 h-9 rounded-full grid place-items-center text-sm font-bold tabular-nums border', n ? 'border-black/20' : 'border-dashed border-slate-300')}
               style={n ? { background: COR_BOLA[n % 10], color: corTexto(n) } : undefined}
             >
               {n ? pad2(n) : ''}

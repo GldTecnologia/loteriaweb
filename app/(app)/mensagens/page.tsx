@@ -9,10 +9,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/toast'
+import { Aviso, Carregando, DiasSemana, PageHeader, Segmentado, Vazio } from '@/components/ui/pagina'
 import { isAdminEmail } from '@/lib/auth'
 import { descreverDias, NOMES_DIAS } from '@/lib/agendadorJanela'
 import { aplicarVariaveis, proximoEnvio, type GrupoWa, type MensagemAgendada } from '@/lib/mensagensHorario'
-import { Megaphone, Plus, Save, Trash2, Pencil, Send, X, AlertTriangle, RefreshCw } from 'lucide-react'
+import { Megaphone, Plus, Save, Trash2, Pencil, Send, X, RefreshCw, Clock, Users, Pause, Play } from 'lucide-react'
 
 interface Envio {
   id: string
@@ -127,44 +128,35 @@ export default function MensagensPage() {
       j => toast(j.falhas ? `${j.enviados} enviada(s), ${j.falhas} com falha` : 'Mensagem enviada!', j.falhas ? 'error' : 'success'))
   }
 
-  if (!dados) return <div className="text-center py-16 text-gray-400">Carregando...</div>
+  if (!dados) return <Carregando />
 
   const dias = new Set((form?.dias_semana ?? '').split(',').filter(Boolean))
   const titulos = new Map(dados.mensagens.map(m => [m.id, m.titulo]))
 
   return (
-    <div className="space-y-5 max-w-4xl">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Megaphone className="h-6 w-6 text-blue-700" />
-            Mensagens para Grupos
-          </h1>
-          <p className="text-gray-500 mt-1 text-sm">
-            Cadastre a mensagem, os grupos, os dias e os horários. A plataforma envia sozinha (horário de Brasília).
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="icon" onClick={carregar} title="Atualizar"><RefreshCw className="h-4 w-4" /></Button>
-          {!form && <Button onClick={() => abrir(NOVA)}><Plus className="h-4 w-4" /> Nova mensagem</Button>}
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        icone={Megaphone}
+        titulo="Mensagens para grupos"
+        descricao="Cadastre a mensagem, os grupos, os dias e os horários. A plataforma envia sozinha (horário de Brasília)."
+      >
+        <Button variant="outline" size="icon" onClick={carregar} title="Atualizar" aria-label="Atualizar"><RefreshCw className="h-4 w-4" /></Button>
+        {!form && <Button onClick={() => abrir(NOVA)}><Plus className="h-4 w-4" /> Nova mensagem</Button>}
+      </PageHeader>
 
       {!dados.tabelaExiste && (
-        <div className="flex gap-2 rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-800">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+        <Aviso>
           <span>Rode o arquivo <code>MIGRATION_MENSAGENS.sql</code> no Supabase para começar a usar esta tela.</span>
-        </div>
+        </Aviso>
       )}
       {!dados.conectado && (
-        <div className="flex gap-2 rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-800">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+        <Aviso>
           WhatsApp desconectado: as mensagens não serão enviadas. Conecte na tela WhatsApp.
-        </div>
+        </Aviso>
       )}
 
       {form && (
-        <Card className="border-blue-200">
+        <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="text-base">{form.id ? 'Editar mensagem' : 'Nova mensagem'}</CardTitle>
@@ -183,21 +175,21 @@ export default function MensagensPage() {
               <textarea id="texto" rows={14} maxLength={10000} value={form.texto}
                 onChange={e => alterar({ texto: e.target.value })}
                 placeholder="Cole aqui a mensagem, com emojis e quebras de linha"
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              <p className="text-xs text-gray-400">
-                Use *asteriscos* para negrito. No envio, <code>{'{data}'}</code>, <code>{'{dia}'}</code> e <code>{'{hora}'}</code> viram
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <p className="text-xs text-slate-400">
+                Use *asteriscos* para negrito. No envio, <code>{'{data}'}</code>, <code>{'{dia}'}</code> e <code>{'{hora}'}</code>{' viram '}
                 a data, o dia da semana e a hora atuais. Ex.: &quot;{aplicarVariaveis('HOJE, {data} — {dia}')}&quot;.
               </p>
             </div>
 
             <div className="space-y-2">
               <Label>Grupos ({form.grupos.length} selecionado{form.grupos.length === 1 ? '' : 's'})</Label>
-              {dados.grupos.length === 0 && <p className="text-sm text-gray-400">Nenhum grupo cadastrado.</p>}
+              {dados.grupos.length === 0 && <p className="text-sm text-slate-400">Nenhum grupo cadastrado.</p>}
               <div className="grid sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto">
                 {dados.grupos.map(g => {
                   const marcado = form.grupos.some(x => x.jid === g.jid)
                   return (
-                    <label key={g.jid} className={`flex items-center gap-2 rounded-lg border p-2.5 text-sm cursor-pointer ${marcado ? 'border-blue-400 bg-blue-50' : 'border-gray-200'}`}>
+                    <label key={g.jid} className={`flex items-center gap-2 rounded-lg border p-2.5 text-sm cursor-pointer ${marcado ? 'border-blue-400 bg-blue-50' : 'border-slate-200'}`}>
                       <input type="checkbox" className="h-4 w-4 accent-blue-600 shrink-0" checked={marcado}
                         onChange={() => alterar({ grupos: marcado ? form.grupos.filter(x => x.jid !== g.jid) : [...form.grupos, g] })} />
                       <span className="truncate">{g.nome}</span>
@@ -209,27 +201,24 @@ export default function MensagensPage() {
 
             <div className="space-y-3">
               <Label>Quando enviar</Label>
-              <div className="flex gap-2 flex-wrap">
-                {([['semanal', 'Dias da semana (repete)'], ['datas', 'Datas específicas']] as const).map(([t, nome]) => (
-                  <button key={t} type="button" onClick={() => { alterar({ tipo: t }); setNovaData('') }}
-                    className={`px-4 h-9 rounded-lg text-sm font-semibold border ${form.tipo === t ? 'bg-blue-600 border-blue-700 text-white' : 'bg-white border-gray-300 text-gray-500'}`}
-                  >{nome}</button>
-                ))}
-              </div>
+              <Segmentado
+                className="max-w-md"
+                rotulo="Quando enviar"
+                valor={form.tipo}
+                onChange={t => { alterar({ tipo: t }); setNovaData('') }}
+                opcoes={[{ valor: 'semanal', rotulo: 'Dias da semana' }, { valor: 'datas', rotulo: 'Datas específicas' }]}
+              />
 
               {form.tipo === 'semanal' ? (
                 <>
-                  <div className="flex gap-1.5 flex-wrap">
-                    {NOMES_DIAS.map((d, i) => {
-                      const k = String(i)
-                      return (
-                        <button key={k} type="button"
-                          onClick={() => alterar({ dias_semana: (dias.has(k) ? [...dias].filter(x => x !== k) : [...dias, k]).sort().join(',') })}
-                          className={`w-12 h-9 rounded-lg text-sm font-semibold border ${dias.has(k) ? 'bg-blue-600 border-blue-700 text-white' : 'bg-white border-gray-300 text-gray-500'}`}
-                        >{d}</button>
-                      )
-                    })}
-                  </div>
+                  <DiasSemana
+                    nomes={NOMES_DIAS}
+                    marcados={new Set([...dias].map(Number))}
+                    onAlternar={d => {
+                      const k = String(d)
+                      alterar({ dias_semana: (dias.has(k) ? [...dias].filter(x => x !== k) : [...dias, k]).sort().join(',') })
+                    }}
+                  />
                   <div className="space-y-1 max-w-52">
                     <Label htmlFor="fim" className="text-xs">Enviar até o dia (opcional)</Label>
                     <Input id="fim" type="date" value={form.data_fim ?? ''} onChange={e => alterar({ data_fim: e.target.value || null })} />
@@ -260,7 +249,7 @@ export default function MensagensPage() {
                     <Input type="time" aria-label={`Horário ${i + 1}`} className="w-32" value={h}
                       onChange={e => alterar({ horarios: form.horarios.map((x, k) => k === i ? e.target.value : x) })} />
                     {form.horarios.length > 1 && (
-                      <button type="button" title="Remover horário" className="text-gray-400 hover:text-red-500"
+                      <button type="button" title="Remover horário" className="text-slate-400 hover:text-red-500"
                         onClick={() => alterar({ horarios: form.horarios.filter((_, k) => k !== i) })}><X className="h-4 w-4" /></button>
                     )}
                   </div>
@@ -286,26 +275,26 @@ export default function MensagensPage() {
           <CardTitle className="text-base">Mensagens cadastradas</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {dados.mensagens.length === 0 && <p className="text-sm text-gray-400">Nenhuma mensagem cadastrada.</p>}
+          {dados.mensagens.length === 0 && <Vazio icone={Megaphone} titulo="Nenhuma mensagem cadastrada">Crie a primeira em “Nova mensagem”.</Vazio>}
           {dados.mensagens.map(m => {
             const prox = proximoEnvio(m)
             return (
-              <div key={m.id} className={`rounded-xl border p-4 space-y-2 ${m.ativo ? 'border-blue-200 bg-blue-50/30' : 'border-gray-200 bg-gray-50'}`}>
+              <div key={m.id} className={`space-y-3 rounded-xl border border-slate-200 p-4 ${m.ativo ? '' : 'bg-slate-50'}`}>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <p className="font-semibold text-gray-900">{m.titulo}</p>
+                  <p className="font-semibold text-slate-900">{m.titulo}</p>
                   <Badge variant={!m.ativo ? 'secondary' : prox ? 'success' : 'warning'}>
                     {!m.ativo ? 'Pausada' : prox ? `Próximo: ${dataHora(prox)}` : 'Sem envios futuros'}
                   </Badge>
                 </div>
-                <p className="text-sm text-gray-600">🕐 {quando(m)}</p>
-                <p className="text-sm text-gray-600">👥 {m.grupos.map(g => g.nome).join(', ')}</p>
+                <p className="flex gap-2 text-sm text-slate-600"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />{quando(m)}</p>
+                <p className="flex gap-2 text-sm text-slate-600"><Users className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />{m.grupos.map(g => g.nome).join(', ')}</p>
                 <details className="text-sm">
                   <summary className="cursor-pointer text-blue-700">Ver mensagem</summary>
-                  <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-green-50 border border-green-100 p-3 text-gray-800">{aplicarVariaveis(m.texto)}</p>
+                  <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-green-50 border border-green-100 p-3 text-slate-800">{aplicarVariaveis(m.texto)}</p>
                 </details>
                 <div className="flex gap-2 flex-wrap">
                   <Button size="sm" variant="outline" onClick={() => abrir(m)} disabled={!!ocupado}><Pencil className="h-3.5 w-3.5" /> Editar</Button>
-                  <Button size="sm" variant="outline" onClick={() => alternarAtivo(m)} disabled={!!ocupado}>{m.ativo ? 'Pausar' : 'Ativar'}</Button>
+                  <Button size="sm" variant="outline" onClick={() => alternarAtivo(m)} disabled={!!ocupado}>{m.ativo ? <><Pause className="h-3.5 w-3.5" /> Pausar</> : <><Play className="h-3.5 w-3.5" /> Ativar</>}</Button>
                   <Button size="sm" variant="outline" onClick={() => enviar(m)} loading={ocupado === m.id} disabled={!!ocupado || !dados.conectado}>
                     <Send className="h-3.5 w-3.5" /> Enviar agora
                   </Button>
@@ -325,13 +314,13 @@ export default function MensagensPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {dados.envios.length === 0 ? <p className="text-sm text-gray-400">Nenhum envio ainda.</p> : (
-            <ul className="divide-y divide-gray-100 text-sm">
+          {dados.envios.length === 0 ? <p className="text-sm text-slate-400">Nenhum envio ainda.</p> : (
+            <ul className="divide-y divide-slate-100 text-sm">
               {dados.envios.map(e => (
                 <li key={e.id} className="py-2 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium truncate">{titulos.get(e.mensagem_id)} → {e.grupo}</p>
-                    <p className="text-xs text-gray-400">{dataHora(e.created_at)}{e.slot.startsWith('manual') ? ' (manual)' : ''}{e.detalhe ? ` — ${e.detalhe}` : ''}</p>
+                    <p className="text-xs text-slate-400">{dataHora(e.created_at)}{e.slot.startsWith('manual') ? ' (manual)' : ''}{e.detalhe ? ` — ${e.detalhe}` : ''}</p>
                   </div>
                   <Badge variant={e.status === 'enviado' ? 'success' : e.status === 'erro' ? 'destructive' : 'warning'}>
                     {e.status === 'enviado' ? 'Enviada' : e.status === 'erro' ? 'Erro' : 'Enviando'}

@@ -42,7 +42,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="fixed bottom-6 right-6 z-[9999] flex flex-col gap-2 max-w-sm w-full">
+      <div className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[9999] flex flex-col gap-2 sm:left-auto sm:right-6 sm:w-full sm:max-w-sm md:bottom-6">
         {toasts.map(t => {
           const Icon = icons[t.type]
           return (

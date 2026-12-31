@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { AlertTriangle, ChevronDown } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown } from 'lucide-react'
 
 interface TermosModalProps {
   onAceitar: () => void
@@ -41,27 +41,27 @@ export function TermosModal({ onAceitar, onRecusar }: TermosModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm">
-      <div className="bg-white w-full sm:max-w-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[95vh] sm:max-h-[90vh] rounded-t-2xl">
+      <div className="bg-white w-full sm:max-w-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[95dvh] sm:max-h-[90dvh] rounded-t-2xl">
 
         {/* Cabeçalho */}
-        <div className="flex items-start gap-3 px-5 py-4 sm:px-6 sm:py-5 border-b border-gray-200 shrink-0">
+        <div className="flex items-start gap-3 px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-200 shrink-0">
           <div className="w-10 h-10 rounded-xl bg-yellow-50 border border-yellow-200 flex items-center justify-center shrink-0">
             <AlertTriangle className="h-5 w-5 text-yellow-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <h2 className="text-base sm:text-lg font-bold text-gray-900">Aviso Importante</h2>
-            <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">Aviso Importante</h2>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
               Role até o final para habilitar o aceite
             </p>
           </div>
           {/* Indicador de progresso */}
           {leuTudo ? (
             <span className="shrink-0 text-xs font-bold text-green-600 bg-green-50 border border-green-200 rounded-full px-2.5 py-1">
-              ✓ Lido
+              Lido
             </span>
           ) : (
             <span className="shrink-0 text-xs font-bold text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-full px-2.5 py-1">
-              Role ↓
+              Role até o fim
             </span>
           )}
         </div>
@@ -70,7 +70,7 @@ export function TermosModal({ onAceitar, onRecusar }: TermosModalProps) {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="overflow-y-auto flex-1 px-5 py-4 sm:px-6 sm:py-5 text-sm text-gray-700 space-y-4 leading-relaxed"
+          className="overflow-y-auto flex-1 px-5 py-4 sm:px-6 sm:py-5 text-sm text-slate-700 space-y-4 leading-relaxed"
         >
           <p>
             Este bolão é organizado de forma independente e{' '}
@@ -82,7 +82,7 @@ export function TermosModal({ onAceitar, onRecusar }: TermosModalProps) {
             participantes do grupo. A propriedade das apostas e o recebimento de eventuais prêmios estão
             vinculados ao comprovante oficial emitido pela lotérica ou pelos canais oficiais da Caixa.
           </p>
-          <p className="font-semibold text-gray-900">
+          <p className="font-semibold text-slate-900">
             Ao participar deste bolão, você declara estar ciente de que:
           </p>
           <ul className="space-y-2.5 pl-1">
@@ -95,7 +95,7 @@ export function TermosModal({ onAceitar, onRecusar }: TermosModalProps) {
               </li>
             ))}
           </ul>
-          <p className="font-semibold text-gray-900 pt-1">
+          <p className="font-semibold text-slate-900 pt-1">
             Ao prosseguir, você confirma que leu, compreendeu e concorda com as regras de participação
             deste bolão.
           </p>
@@ -105,7 +105,7 @@ export function TermosModal({ onAceitar, onRecusar }: TermosModalProps) {
         {!leuTudo && (
           <button
             onClick={scrollParaBaixo}
-            className="flex items-center justify-center gap-1.5 py-2 text-xs text-gray-400 hover:text-gray-600 transition-colors border-t border-gray-100 shrink-0"
+            className="flex items-center justify-center gap-1.5 py-2 text-xs text-slate-400 hover:text-slate-600 transition-colors border-t border-slate-100 shrink-0"
           >
             <ChevronDown className="h-4 w-4 animate-bounce" />
             Role para continuar lendo
@@ -113,7 +113,7 @@ export function TermosModal({ onAceitar, onRecusar }: TermosModalProps) {
         )}
 
         {/* Rodapé com botões */}
-        <div className="px-5 py-4 sm:px-6 border-t border-gray-200 flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3 sm:justify-end shrink-0">
+        <div className="px-5 py-4 sm:px-6 border-t border-slate-200 flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3 sm:justify-end shrink-0">
           <Button variant="outline" onClick={onRecusar} className="w-full sm:w-auto">
             Recusar e Voltar
           </Button>
@@ -122,7 +122,8 @@ export function TermosModal({ onAceitar, onRecusar }: TermosModalProps) {
             disabled={!leuTudo}
             className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            ✅ Li e aceito os termos
+            <Check className="h-4 w-4" aria-hidden />
+            Li e aceito os termos
           </Button>
         </div>
       </div>

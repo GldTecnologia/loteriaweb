@@ -10,7 +10,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 import { useToast } from '@/components/ui/toast'
-import { CheckCircle, QrCode, XCircle } from 'lucide-react'
+import { PageHeader } from '@/components/ui/pagina'
+import { CheckCircle, QrCode, Settings, XCircle } from 'lucide-react'
 import { isAdminEmail } from '@/lib/auth'
 import type { ChavePix } from '@/types'
 import { validarChavePix, DICA_PIX, type TipoPix } from '@/lib/validarPix'
@@ -71,17 +72,14 @@ export default function ConfiguracoesPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Configurações</h1>
-        <p className="text-gray-500 mt-1">Gerencie a chave PIX</p>
-      </div>
+      <PageHeader icone={Settings} titulo="Configurações" descricao="Chave PIX que recebe o pagamento das cotas" />
 
       {/* Chave PIX */}
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-green-50 flex items-center justify-center">
-              <QrCode className="h-4 w-4 text-green-700" />
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue-50">
+              <QrCode className="h-5 w-5 text-blue-700" />
             </div>
             <div>
               <CardTitle>Chave PIX</CardTitle>
@@ -92,7 +90,7 @@ export default function ConfiguracoesPage() {
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label>Tipo da Chave</Label>
+              <Label>Tipo da chave</Label>
               <Select value={formPix.tipo} onValueChange={v => setFormPix(p => ({ ...p, tipo: v, chave: '' }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -131,7 +129,7 @@ export default function ConfiguracoesPage() {
               )}
             </div>
             <div className="space-y-1.5">
-              <Label>Nome do Recebedor</Label>
+              <Label>Nome do recebedor</Label>
               <Input
                 placeholder="Nome completo"
                 value={formPix.nome}
@@ -149,7 +147,7 @@ export default function ConfiguracoesPage() {
           </div>
           <Button onClick={salvarPix} loading={loadingPix}>
             <CheckCircle className="h-4 w-4" />
-            Salvar Chave PIX
+            Salvar chave PIX
           </Button>
         </CardContent>
       </Card>

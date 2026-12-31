@@ -10,8 +10,9 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/toast'
+import { Carregando, EtiquetaModalidade, PageHeader, Segmentado, Vazio } from '@/components/ui/pagina'
 import { isAdminEmail } from '@/lib/auth'
-import { CalendarDays, RefreshCw, Search, CheckSquare, Square, Ticket } from 'lucide-react'
+import { CalendarCheck, RefreshCw, Search, CheckSquare, Square, Ticket } from 'lucide-react'
 import type { Jogo, Bolao, Modalidade } from '@/types'
 
 const DIAS_DEFAULT: Record<string, string> = {
@@ -206,21 +207,17 @@ export default function AgendamentoConferenciaPage() {
     jogosFiltrados.length > 0 && selecionados.size === jogosFiltrados.length
 
   return (
-    <div className="space-y-5 max-w-5xl">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <CalendarDays className="h-6 w-6 text-blue-700" />
-          Agendamento de Conferência
-        </h1>
-        <p className="text-gray-500 mt-1 text-sm">
-          Selecione jogos existentes e agende-os para conferência de resultados
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        icone={CalendarCheck}
+        titulo="Agendamento de conferência"
+        descricao="Selecione jogos existentes e agende-os para conferência de resultados"
+      />
 
       {/* ── Parâmetros do agendamento ───────────────────────── */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Parâmetros do Agendamento</CardTitle>
+          <CardTitle className="text-base">Parâmetros do agendamento</CardTitle>
           <CardDescription>Configurações aplicadas a todos os jogos selecionados</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -266,7 +263,7 @@ export default function AgendamentoConferenciaPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Teimosinha <span className="text-gray-400 font-normal">(1–24)</span></Label>
+              <Label>Teimosinha <span className="text-slate-400 font-normal">(1–24)</span></Label>
               <Input
                 type="number"
                 min="1"
@@ -296,32 +293,14 @@ export default function AgendamentoConferenciaPage() {
                 placeholder="Ex: 4"
               />
             </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Especial — enviar para conferência</Label>
-              <div className="flex gap-2 h-10">
-                <button
-                  type="button"
-                  onClick={() => setConfig(p => ({ ...p, especial: 'S' }))}
-                  className={`flex-1 rounded-lg text-sm font-semibold border transition-all ${
-                    config.especial === 'S'
-                      ? 'bg-yellow-400 border-yellow-500 text-yellow-900'
-                      : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
-                  }`}
-                >
-                  ★ Sim — vai para conferência
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfig(p => ({ ...p, especial: 'N' }))}
-                  className={`flex-1 rounded-lg text-sm font-semibold border transition-all ${
-                    config.especial === 'N'
-                      ? 'bg-gray-200 border-gray-400 text-gray-700'
-                      : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
-                  }`}
-                >
-                  ☆ Não
-                </button>
-              </div>
+            <div className="col-span-2 space-y-1.5">
+              <Label>Especial</Label>
+              <Segmentado
+                rotulo="Especial"
+                valor={config.especial}
+                onChange={v => setConfig(p => ({ ...p, especial: v }))}
+                opcoes={[{ valor: 'S', rotulo: 'Sim, vai para conferência' }, { valor: 'N', rotulo: 'Não' }]}
+              />
             </div>
           </div>
         </CardContent>
@@ -332,12 +311,12 @@ export default function AgendamentoConferenciaPage() {
         <CardHeader>
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <CardTitle className="text-base">Selecionar Jogos</CardTitle>
+              <CardTitle className="text-base">Selecionar jogos</CardTitle>
               <CardDescription>Jogos da tabela de apostas para agendar</CardDescription>
             </div>
             {selecionados.size > 0 && (
               <Button onClick={agendar} loading={agendando}>
-                <CalendarDays className="h-4 w-4" />
+                <CalendarCheck className="h-4 w-4" />
                 Agendar {selecionados.size} jogo{selecionados.size > 1 ? 's' : ''}
               </Button>
             )}
@@ -345,10 +324,16 @@ export default function AgendamentoConferenciaPage() {
         </CardHeader>
         <CardContent className="space-y-3">
 
+          {jogosFiltrados.length > 0 && (
+            <Button variant="outline" size="sm" onClick={toggleTodos} className="w-full sm:hidden">
+              {todosSelecionados ? 'Desmarcar todos' : 'Selecionar todos'}
+            </Button>
+          )}
+
           {/* Filtros */}
           <div className="flex gap-3 flex-wrap">
             <Select value={bolaoSel} onValueChange={setBolaoSel}>
-              <SelectTrigger className="w-[220px]">
+              <SelectTrigger className="w-full sm:w-60">
                 <SelectValue placeholder="Filtrar por bolão" />
               </SelectTrigger>
               <SelectContent>
@@ -356,13 +341,13 @@ export default function AgendamentoConferenciaPage() {
                 {boloes.map(b => (
                   <SelectItem key={b.id} value={String(b.id)}>
                     {b.modalidade} #{b.concurso}
-                    {b.status === 'aberto' && ' ●'}
+                    {b.status === 'aberto' && ' (aberto)'}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <div className="relative flex-1 min-w-[180px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               <Input
                 placeholder="Buscar participante..."
                 value={buscaParticipante}
@@ -374,25 +359,25 @@ export default function AgendamentoConferenciaPage() {
 
           {/* Tabela */}
           {loadingJogos ? (
-            <div className="text-center py-10 text-gray-400">Carregando jogos...</div>
+            <Carregando texto="Carregando jogos" />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-gray-200">
-              <table className="w-full text-sm">
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="tabela">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200 text-xs">
-                    <th className="px-3 py-3 w-10">
-                      <button onClick={toggleTodos} className="text-blue-600 hover:text-blue-800 transition-colors">
+                  <tr>
+                    <th className="w-10">
+                      <button onClick={toggleTodos} aria-label="Selecionar todos" className="block text-blue-600 hover:text-blue-800 transition-colors">
                         {todosSelecionados
                           ? <CheckSquare className="h-4 w-4" />
-                          : <Square className="h-4 w-4 text-gray-400" />
+                          : <Square className="h-4 w-4 text-slate-400" />
                         }
                       </button>
                     </th>
-                    <th className="text-left px-3 py-3 font-semibold text-gray-600">Participante</th>
-                    <th className="text-left px-3 py-3 font-semibold text-gray-600">Modalidade</th>
-                    <th className="text-left px-3 py-3 font-semibold text-gray-600">Aposta</th>
-                    <th className="text-left px-3 py-3 font-semibold text-gray-600 whitespace-nowrap">Bolão</th>
-                    <th className="text-left px-3 py-3 font-semibold text-gray-600">Pag.</th>
+                    <th>Participante</th>
+                    <th>Modalidade</th>
+                    <th>Aposta</th>
+                    <th>Bolão</th>
+                    <th>Pagamento</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -402,26 +387,28 @@ export default function AgendamentoConferenciaPage() {
                       <tr
                         key={j.id}
                         onClick={() => toggleJogo(j.id)}
-                        className={`border-b border-gray-100 cursor-pointer transition-colors ${
-                          sel ? 'bg-blue-50' : 'hover:bg-gray-50'
+                        className={`cursor-pointer transition-colors ${
+                          sel ? 'bg-blue-50' : 'hover:bg-slate-50'
                         }`}
                       >
-                        <td className="px-3 py-2.5 text-center">
+                        <td className="hidden! sm:table-cell!">
                           {sel
                             ? <CheckSquare className="h-4 w-4 text-blue-600 mx-auto" />
-                            : <Square className="h-4 w-4 text-gray-300 mx-auto" />
+                            : <Square className="h-4 w-4 text-slate-300 mx-auto" />
                           }
                         </td>
-                        <td className="px-3 py-2.5 font-medium text-gray-900 whitespace-nowrap">
-                          {j.participante}
-                          <span className="text-gray-400 font-mono text-xs ml-1">#{j.sequencia}</span>
+                        <td className="titulo font-medium text-slate-900">
+                          <span className="sm:hidden">
+                            {sel ? <CheckSquare className="h-5 w-5 text-blue-700" /> : <Square className="h-5 w-5 text-slate-400" />}
+                          </span>
+                          <span>{j.participante} <span className="ml-1 font-normal tabular-nums text-slate-500">#{j.sequencia}</span></span>
                         </td>
-                        <td className="px-3 py-2.5 text-xs text-gray-600 whitespace-nowrap">{j.modalidade}</td>
-                        <td className="px-3 py-2.5 font-mono text-xs text-gray-700">{j.aposta}</td>
-                        <td className="px-3 py-2.5 text-xs text-gray-500 whitespace-nowrap">
+                        <td data-rotulo="Modalidade"><EtiquetaModalidade modalidade={j.modalidade} /></td>
+                        <td data-rotulo="Aposta" className="tabular-nums text-slate-600">{j.aposta}</td>
+                        <td data-rotulo="Bolão" className="whitespace-nowrap text-slate-600">
                           {j.bolao ? `${j.bolao.modalidade} #${j.bolao.concurso}` : '—'}
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td data-rotulo="Pagamento">
                           <Badge variant={j.status_pagamento === 'pago' ? 'success' : 'warning'}>
                             {j.status_pagamento === 'pago' ? 'Pago' : 'Pendente'}
                           </Badge>
@@ -431,9 +418,8 @@ export default function AgendamentoConferenciaPage() {
                   })}
                   {jogosFiltrados.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="text-center py-12 text-gray-400">
-                        <Ticket className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                        <p className="text-sm">Nenhum jogo encontrado</p>
+                      <td colSpan={6} className="vazio">
+                        <Vazio icone={Ticket} titulo="Nenhum jogo encontrado" />
                       </td>
                     </tr>
                   )}
@@ -444,7 +430,7 @@ export default function AgendamentoConferenciaPage() {
 
           {/* Rodapé com contadores */}
           {jogosFiltrados.length > 0 && (
-            <div className="flex items-center justify-between text-xs text-gray-500 pt-1">
+            <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
               <span>{jogosFiltrados.length} jogo{jogosFiltrados.length > 1 ? 's' : ''} exibido{jogosFiltrados.length > 1 ? 's' : ''}</span>
               {selecionados.size > 0 && (
                 <span className="font-semibold text-blue-700">

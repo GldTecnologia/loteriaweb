@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
-import { Download, Printer, QrCode, CheckCircle, ArrowLeft, Share2, Mail, Send } from 'lucide-react'
+import { Aviso, Carregando, PageHeader, Vazio } from '@/components/ui/pagina'
+import { Download, Printer, QrCode, ArrowLeft, Mail, Plus, Send, Ticket } from 'lucide-react'
 import Link from 'next/link'
 import type { Jogo } from '@/types'
 import { Comprovante } from '@/components/Comprovante'
@@ -189,50 +190,34 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border-2 border-blue-700 border-t-transparent rounded-full animate-spin" />
-      </div>
-    )
-  }
+  if (loading) return <Carregando texto="Carregando comprovante" />
 
   if (!jogoBase) {
     return (
-      <div className="text-center py-16">
-        <p className="text-gray-500">Comprovante não encontrado.</p>
-        <Link href="/jogos">
-          <Button className="mt-4" variant="outline"><ArrowLeft className="h-4 w-4" />Voltar</Button>
-        </Link>
-      </div>
+      <Vazio
+        icone={Ticket}
+        titulo="Comprovante não encontrado"
+        acao={<Button asChild variant="outline"><Link href="/jogos"><ArrowLeft className="h-4 w-4" />Voltar</Link></Button>}
+      />
     )
   }
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
 
-      {/* Cabeçalho */}
-      <div className="flex items-center gap-3 no-print">
-        <Link href="/jogos">
-          <Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button>
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Comprovante</h1>
-          <p className="text-gray-500">
-            {jogoBase.participante} · {jogos.length} jogo{jogos.length > 1 ? 's' : ''} registrado{jogos.length > 1 ? 's' : ''}
-          </p>
-        </div>
-      </div>
-
-      {/* Sucesso */}
-      <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center gap-3 no-print">
-        <CheckCircle className="h-6 w-6 text-green-600 shrink-0" />
-        <div>
-          <p className="font-semibold text-green-800">
-            {jogos.length} jogo{jogos.length > 1 ? 's' : ''} registrado{jogos.length > 1 ? 's' : ''} com sucesso!
-          </p>
-          <p className="text-sm text-green-600">Faça o pagamento via PIX abaixo para confirmar sua participação.</p>
-        </div>
+      <div className="no-print space-y-6">
+        <PageHeader
+          titulo="Comprovante"
+          descricao={`${jogoBase.participante}, ${jogos.length} jogo${jogos.length > 1 ? 's' : ''}`}
+          voltar={
+            <Button asChild variant="outline" size="icon">
+              <Link href="/jogos" aria-label="Voltar para jogos"><ArrowLeft className="h-4 w-4" /></Link>
+            </Button>
+          }
+        />
+        <Aviso tipo="sucesso" titulo={`${jogos.length} jogo${jogos.length > 1 ? 's' : ''} registrado${jogos.length > 1 ? 's' : ''} com sucesso`}>
+          Faça o pagamento via PIX abaixo para confirmar sua participação.
+        </Aviso>
       </div>
 
       {/* QR PIX */}
@@ -252,7 +237,7 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
       </div>
 
       {/* Ações */}
-      <div className="flex flex-wrap gap-3 no-print">
+      <div className="no-print grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center">
         <Button onClick={handleDownloadPDF} variant="outline" loading={baixando}>
           <Download className="h-4 w-4" />
           Salvar PDF
@@ -273,19 +258,16 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
           className={showEmail ? 'border-blue-400 text-blue-700 bg-blue-50' : ''}
         >
           <Mail className="h-4 w-4" />
-          Enviar por E-mail
+          Enviar por e-mail
         </Button>
-        <Link href="/jogos">
-          <Button>
-            <Share2 className="h-4 w-4" />
-            Novo Jogo
-          </Button>
-        </Link>
+        <Button asChild>
+          <Link href="/jogos"><Plus className="h-4 w-4" />Novo jogo</Link>
+        </Button>
       </div>
 
       {/* Input de e-mail */}
       {showEmail && (
-        <div className="flex gap-2 items-center bg-blue-50 border border-blue-200 rounded-xl p-3 no-print">
+        <div className="flex flex-wrap gap-2 items-center bg-blue-50 border border-blue-200 rounded-xl p-3 no-print">
           <Mail className="h-4 w-4 text-blue-500 shrink-0" />
           <Input
             type="email"
@@ -293,7 +275,7 @@ export default function ComprovantePage({ params }: { params: Promise<{ id: stri
             value={emailInput}
             onChange={e => setEmailInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleEnviarEmail()}
-            className="flex-1 bg-white"
+            className="min-w-48 flex-1 bg-white"
             autoFocus
           />
           <Button onClick={handleEnviarEmail} loading={enviando} disabled={!emailInput.trim()}>
