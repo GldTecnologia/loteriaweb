@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { InstalarApp } from './InstalarApp'
-import { Marca } from './Marca'
+import LotteryLogo from './LotteryLogo'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard, Ticket, ListChecks, Smartphone, FileText, Settings, LogOut, Menu, X, Layers,
@@ -114,13 +114,11 @@ export function Sidebar() {
   return (
     <div className="no-print">
       {/* Cabeçalho, em todos os aparelhos */}
-      <header className="fixed inset-x-0 top-0 z-40 border-b-[3px] border-destaque bg-blue-700 pt-[env(safe-area-inset-top)] text-white">
+      <header className="fixed inset-x-0 top-0 z-40 border-b-[3px] border-destaque bg-marca pt-[env(safe-area-inset-top)] text-white">
         <div className="flex h-14 items-center gap-3 px-4 md:px-5">
-          <Marca className="h-9 w-9 shrink-0" />
-          <p className="truncate text-base font-semibold tracking-tight md:text-lg">
-            <span className="md:hidden">{atual?.label ?? 'Gestão de Apostas'}</span>
-            <span className="hidden md:inline">Gestão de Apostas</span>
-          </p>
+          <LotteryLogo size={40} showText={false} className="md:hidden" />
+          <p className="truncate font-semibold tracking-tight md:hidden">{atual?.label ?? 'Gestão de Apostas'}</p>
+          <LotteryLogo horizontal size={40} className="hidden md:flex" textClassName="text-lg" />
           <p className="ml-auto hidden text-xs text-blue-100 md:block">Sistema independente, sem vínculo com a CAIXA</p>
         </div>
       </header>
@@ -185,9 +183,8 @@ export function Sidebar() {
           open ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <div className="flex h-16 shrink-0 items-center gap-3 bg-blue-700 pl-5 pr-3">
-          <Marca className="h-9 w-9 shrink-0" />
-          <p className="flex-1 font-semibold tracking-tight text-white">Gestão de Apostas</p>
+        <div className="flex h-16 shrink-0 items-center gap-3 bg-marca pl-4 pr-3 text-white">
+          <LotteryLogo horizontal size={40} className="flex-1" textClassName="text-base" />
           <button onClick={() => setOpen(false)} aria-label="Fechar menu" className="grid h-10 w-10 place-items-center rounded-lg text-white hover:bg-white/10">
             <X className="h-5 w-5" />
           </button>

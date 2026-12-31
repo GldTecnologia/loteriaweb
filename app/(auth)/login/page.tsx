@@ -7,18 +7,23 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
-import { Mail, Lock, Eye, EyeOff, MessageCircle, ArrowLeft, Ticket, QrCode, ListChecks } from 'lucide-react'
-import { Marca } from '@/components/Marca'
+import { Mail, Lock, Eye, EyeOff, MessageCircle, ArrowLeft } from 'lucide-react'
+import LotteryLogo from '@/components/LotteryLogo'
 import { Segmentado } from '@/components/ui/pagina'
 import { normalizarTelefone } from '@/lib/utils'
 
 type Mode = 'whatsapp' | 'login'
 
-const VANTAGENS = [
-  { icone: Ticket, texto: 'Registre seus jogos e acompanhe as cotas' },
-  { icone: QrCode, texto: 'Pague por PIX e receba o comprovante no WhatsApp' },
-  { icone: ListChecks, texto: 'Resultados conferidos automaticamente' },
-]
+/** Círculos concêntricos decorativos do painel da marca. */
+function Circulos({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 200 200" fill="none" stroke="#fff" className={`pointer-events-none absolute h-80 w-80 lg:h-[480px] lg:w-[480px] ${className}`} aria-hidden>
+      {[[36, 0.07], [58, 0.06], [80, 0.04], [99, 0.03]].map(([r, o]) => (
+        <circle key={r} cx="100" cy="100" r={r} strokeOpacity={o} strokeWidth="1.5" />
+      ))}
+    </svg>
+  )
+}
 
 export default function LoginPage() {
   const router = useRouter()
@@ -103,30 +108,23 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background lg:flex-row">
+    <div className="flex min-h-dvh flex-col bg-[#F1F5F9] lg:flex-row">
       {/* Marca */}
-      <div className="flex flex-col justify-between border-b-4 border-destaque bg-blue-700 px-6 pb-16 pt-[calc(2rem+env(safe-area-inset-top))] text-white sm:px-10 lg:w-[44%] lg:border-b-0 lg:border-r-4 lg:p-12">
-        <div className="mx-auto flex w-full max-w-md items-center gap-3 lg:mx-0">
-          <Marca className="h-11 w-11 shrink-0" />
-          <h1 className="text-xl font-semibold tracking-tight">Gestão de Apostas</h1>
-        </div>
-        <div className="hidden max-w-md lg:block">
-          <p className="text-balance text-4xl font-semibold leading-tight tracking-tight">Seu bolão organizado, do jogo ao pagamento.</p>
-          <ul className="mt-8 space-y-4 text-blue-100">
-            {VANTAGENS.map(({ icone: Icone, texto }) => (
-              <li key={texto} className="flex items-center gap-3">
-                <Icone className="h-5 w-5 shrink-0 text-destaque" aria-hidden />
-                {texto}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="hidden text-sm text-blue-200 lg:block">Sistema independente, sem vínculo com a CAIXA.</p>
+      <div className="relative flex items-center justify-center overflow-hidden border-b-2 border-destaque bg-marca px-6 pb-8 pt-[calc(2rem+env(safe-area-inset-top))] text-white lg:h-dvh lg:w-[44%] lg:shrink-0 lg:border-b-0 lg:border-r-2 lg:p-8">
+        <Circulos className="-left-40 -top-40 lg:-left-60 lg:-top-60" />
+        <Circulos className="-bottom-40 -right-40 lg:-bottom-60 lg:-right-60" />
+        <LotteryLogo
+          as="h1"
+          size={180}
+          className="relative"
+          symbolClassName="h-24 w-24 sm:h-32 sm:w-32 lg:h-[180px] lg:w-[180px]"
+          textClassName="mt-3 text-[26px] sm:text-[32px] xl:text-4xl"
+        />
       </div>
 
-      <div className="flex flex-1 items-start justify-center px-4 pb-8 lg:items-center lg:p-12">
-      <div className="-mt-10 w-full max-w-md lg:mt-0">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+      {/* Autenticação */}
+      <div className="flex flex-1 items-start justify-center px-4 py-8 sm:py-14 lg:items-center lg:p-8">
+        <div className="w-full max-w-[460px] rounded-[20px] border border-[#E2E8F0] bg-white p-6 shadow-[0_8px_30px_rgba(6,37,75,0.06)] min-[400px]:p-8 [&_input]:h-[46px]">
           <h2 className="mb-1 text-xl font-semibold tracking-tight text-slate-900">Entrar</h2>
           <p className="mb-5 text-sm text-slate-500">Participantes entram pelo WhatsApp.</p>
           <Segmentado
@@ -231,7 +229,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => setShowPass(v => !v)}
                     aria-label={showPass ? 'Ocultar senha' : 'Mostrar senha'}
-                    className="absolute right-0 top-0 grid h-10 w-10 place-items-center text-slate-400 hover:text-slate-600"
+                    className="absolute right-0 top-0 grid h-[46px] w-[46px] place-items-center text-slate-400 hover:text-slate-600"
                   >
                     {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -243,11 +241,6 @@ export default function LoginPage() {
             </form>
           )}
         </div>
-
-        <p className="mt-6 text-center text-xs text-slate-500 lg:hidden">
-          Sistema independente, sem vínculo com a CAIXA.
-        </p>
-      </div>
       </div>
     </div>
   )

@@ -5,11 +5,11 @@
   --foreground: #111827;
   --primary: #005ca9;
   --primary-light: #0a6bb5;
-  --accent: #f39200;
+  --accent: #ffb52e;
 }
 
 @theme {
-  /* Azul institucional e laranja de destaque */
+  /* Azul institucional e dourado de destaque */
   --color-blue-50: #f0f7fc;
   --color-blue-100: #e1eef9;
   --color-blue-200: #c5dff3;
@@ -20,7 +20,8 @@
   --color-blue-700: #005ca9;
   --color-blue-800: #004b8c;
   --color-blue-900: #003a6e;
-  --color-destaque: #f39200;
+  --color-destaque: #ffb52e;
+  --background-image-marca: linear-gradient(135deg, #06254b 0%, #075e9f 100%);
 }
 
 @theme inline {

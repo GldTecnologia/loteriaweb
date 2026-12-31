@@ -76,6 +76,8 @@ export default function RelatoriosPage() {
 
   async function exportarPDF() {
     const { jsPDF } = await import('jspdf')
+    // Marca no cabeçalho; sem ela o relatório sai do mesmo jeito
+    const marca = await fetch('/icon-192.png?v=4').then(r => r.ok ? r.arrayBuffer() : null).then(b => b && new Uint8Array(b)).catch(() => null)
 
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
     const W = pdf.internal.pageSize.getWidth()
@@ -106,12 +108,15 @@ export default function RelatoriosPage() {
     const barH = 20
 
     const drawBar = () => {
-      pdf.setFillColor(15, 23, 42)
+      pdf.setFillColor(6, 37, 75)
       pdf.rect(0, 0, W, barH, 'F')
+      pdf.setFillColor(255, 181, 46)
+      pdf.rect(0, barH - 0.6, W, 0.6, 'F')
+      if (marca) pdf.addImage(marca, 'PNG', mL, 3, 13.5, 13.5, 'marca', 'FAST')
       pdf.setTextColor(255, 255, 255)
       pdf.setFont('helvetica', 'bold')
       pdf.setFontSize(12)
-      pdf.text('RELATÓRIO DE JOGOS', mL, 13)
+      pdf.text('RELATÓRIO DE JOGOS', marca ? mL + 17 : mL, 12)
       pdf.setFont('helvetica', 'normal')
       pdf.setFontSize(7.5)
       pdf.setTextColor(148, 163, 184)

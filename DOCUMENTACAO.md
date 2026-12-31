@@ -131,11 +131,11 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 ---
 
 ### 2.11 Visual das telas
-- Azul `#005CA9` e laranja `#F39200` (inspirados no site da CAIXA), definidos em `app/globals.css` (`@theme`). O logotipo da CAIXA **não** é usado, e o cabeçalho e o login avisam que o sistema é independente.
+- Azul `#005CA9`, degradê `#06254B`→`#075E9F` e dourado `#FFB52E`, definidos em `app/globals.css` (`@theme`). O logotipo da CAIXA **não** é usado (só o trevo e o nome de cada loteria, em `components/ModalidadeLogo.tsx`), e o cabeçalho (tablet e notebook) avisa que o sistema é independente.
 - **Navegação** (`components/Sidebar.tsx`): menu lateral no notebook, trilho de ícones no tablet, barra inferior com gaveta no celular.
 - **Peças comuns** em `components/ui/pagina.tsx`: cabeçalho de página, avisos, estado vazio, carregando, interruptor, dias da semana, identificação do bolão. Cor de cada modalidade em `lib/modalidades.ts`.
 - **Tabelas:** use a classe `tabela` e `data-rotulo` em cada `<td>`; no celular cada linha vira um cartão.
-- **Símbolo do app** (volante): `components/Marca.tsx`; os PNGs ficam em `public/` e o favicon em `app/favicon.ico`. Ao trocar os PNGs, aumente o `?v=` em `app/layout.tsx` e `app/manifest.ts`.
+- **Marca do app** (volante inclinado com confirmação): `components/LotteryLogo.tsx`, com `showText={false}` para usar só o símbolo; os PNGs ficam em `public/` e o favicon em `app/favicon.ico`. Ao trocar os PNGs, aumente o `?v=` em `app/layout.tsx` e `app/manifest.ts`.
 
 ## 3. Segurança
 

@@ -1,7 +1,8 @@
 // components/ui/pagina.tsx — peças comuns das telas: cabeçalho, avisos, estados vazios e seletores
 import type { ReactNode } from 'react'
-import { AlertTriangle, CheckCircle2, Info, Loader2, type LucideIcon } from 'lucide-react'
-import { FaClover } from 'react-icons/fa6'
+import { AlertTriangle, CheckCircle2, Info, type LucideIcon } from 'lucide-react'
+import LotteryLogo from '@/components/LotteryLogo'
+import { ModalidadeLogo } from '@/components/ModalidadeLogo'
 import { corModalidade } from '@/lib/modalidades'
 import { cn } from '@/lib/utils'
 
@@ -66,8 +67,8 @@ export function Vazio({ icone: Icone, titulo, children, acao }: {
 
 export function Carregando({ texto = 'Carregando' }: { texto?: string }) {
   return (
-    <div role="status" className="flex items-center justify-center gap-2.5 py-16 text-sm text-slate-500">
-      <Loader2 className="h-5 w-5 animate-spin text-blue-700" aria-hidden />
+    <div role="status" className="flex flex-col items-center justify-center gap-3 py-16 text-sm text-slate-500">
+      <LotteryLogo size={56} showText={false} className="animate-pulse" />
       {texto}
     </div>
   )
@@ -143,9 +144,8 @@ export function DiasSemana({ nomes, marcados, onAlternar }: {
 export function EtiquetaModalidade({ modalidade }: { modalidade: string }) {
   const cor = corModalidade(modalidade)
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold" style={{ background: `${cor}14`, color: cor }}>
-      <FaClover className="h-3 w-3" aria-hidden />
-      {modalidade}
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[13px]" style={{ background: `${cor}12` }}>
+      <ModalidadeLogo modalidade={modalidade} />
     </span>
   )
 }
@@ -157,15 +157,12 @@ export function CabecalhoBolao({ modalidade, concurso, legenda, etiqueta, nivel:
   const cor = corModalidade(modalidade)
   return (
     <div className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-6" style={{ background: `${cor}0d` }}>
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white sm:h-12 sm:w-12" style={{ background: cor }}>
-        <FaClover className="h-6 w-6" aria-hidden />
-      </span>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Titulo className="text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">{modalidade}</Titulo>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <Titulo className="text-2xl sm:text-3xl"><ModalidadeLogo modalidade={modalidade} /></Titulo>
           {etiqueta}
         </div>
-        {legenda && <p className="text-sm text-slate-600">{legenda}</p>}
+        {legenda && <p className="mt-1.5 text-sm text-slate-600">{legenda}</p>}
       </div>
       <div className="shrink-0 text-right">
         <p className="text-xs text-slate-500">Concurso</p>

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { Aviso, CabecalhoBolao, PageHeader, Vazio } from '@/components/ui/pagina'
+import { ModalidadeLogo } from '@/components/ModalidadeLogo'
 import { corModalidade } from '@/lib/modalidades'
 import { ListChecks, Play, Trophy, Info, MapPin, RefreshCw } from 'lucide-react'
 import { pad2 } from '@/lib/utils'
@@ -326,7 +327,7 @@ export default function ConferenciaPage() {
                         ? { borderColor: m.cor, background: m.cor, color: '#fff' }
                         : { borderColor: '#e5e7eb', background: '#fff', color: '#4b5563' }}
                     >
-                      {m.label}
+                      <ModalidadeLogo modalidade={m.dbLabel} clara={modalidade === m.value} className="text-lg" />
                     </button>
                   ))}
                 </div>
