@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { Layers, Plus, CheckCircle, XCircle, Lock, Pencil, RefreshCw, Ticket, Trash2 } from 'lucide-react'
 import { formatBRL, formatDate } from '@/lib/utils'
 import { isAdminEmail } from '@/lib/auth'
+import { enviarApi } from '@/lib/enviarApi'
 import type { Bolao, StatusBolao } from '@/types'
 
 const STATUS_CONFIG: Record<StatusBolao, { label: string; variant: 'success' | 'warning' | 'secondary'; icon: React.ElementType }> = {
@@ -43,30 +44,21 @@ export default function BoloesPage() {
   useEffect(() => { load() }, [])
 
   async function alterarStatus(id: number, status: StatusBolao) {
-    const supabase = createClient()
-    const { error } = await supabase.from('boloes').update({ status }).eq('id', id)
-    if (error) { toast('Erro ao atualizar status', 'error'); return }
+    try {
+      await enviarApi(`/api/boloes/${id}`, 'PATCH', { status })
+    } catch (e) { toast((e as Error).message, 'error'); return }
     toast(status === 'encerrado' ? 'Bolão encerrado!' : 'Bolão reaberto!', 'success')
     load()
   }
 
   async function excluirBolao(id: number) {
     setExcluindo(id)
-    const supabase = createClient()
-
-    const { error: erroJogos } = await supabase.from('jogos').delete().eq('bolao_id', id)
-    if (erroJogos) {
-      toast('Erro ao excluir jogos do bolão', 'error')
-      setExcluindo(null)
-      return
-    }
-
-    const { error } = await supabase.from('boloes').delete().eq('id', id)
-    if (error) {
-      toast('Erro ao excluir bolão', 'error')
-    } else {
+    try {
+      await enviarApi(`/api/boloes/${id}`, 'DELETE')
       setBoloes(prev => prev.filter(b => b.id !== id))
       toast('Bolão e jogos excluídos!', 'info')
+    } catch (e) {
+      toast((e as Error).message, 'error')
     }
     setExcluindo(null)
     setConfirmandoExclusao(null)

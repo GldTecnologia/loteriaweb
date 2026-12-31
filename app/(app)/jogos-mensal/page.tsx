@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/toast'
 import { Carregando, EtiquetaModalidade, PageHeader, Segmentado, Vazio } from '@/components/ui/pagina'
 import { isAdminEmail } from '@/lib/auth'
+import { enviarApi } from '@/lib/enviarApi'
 import { CalendarCheck, RefreshCw, Search, CheckSquare, Square, Ticket } from 'lucide-react'
 import type { Jogo, Bolao, Modalidade } from '@/types'
 
@@ -175,26 +176,10 @@ export default function AgendamentoConferenciaPage() {
 
     setAgendando(true)
     try {
-      const registros = jogosParaAgendar.map(j => ({
-        modalidade:      j.modalidade,
-        nome_grupo:      config.nome_grupo.trim().toUpperCase(),
-        apostas:         j.aposta,
-        qtd_teimosinha:  parseInt(config.qtd_teimosinha) || 1,
-        concurso_inicio: parseInt(config.concurso_inicio),
-        concurso_ultimo: 0,
-        concurso_fim:    parseInt(config.concurso_fim),
-        valor_aposta:    parseFloat(config.valor_aposta),
-        user_id:         userId,
-        dias_sorteio:    config.dias_sorteio || null,
-        especial:        config.especial,
-        status:          'A',
-        apostador:       j.participante,
-      }))
-
-      const { error } = await createClient().from('jogos_mensal').insert(registros)
-      if (error) throw error
-
-      toast(`${registros.length} jogo(s) agendados para conferência!`, 'success')
+      const { quantidade } = await enviarApi<{ quantidade: number }>('/api/jogos-mensal', 'POST', {
+        ...config, jogos: jogosParaAgendar.map(j => j.id),
+      })
+      toast(`${quantidade} jogo(s) agendados para conferência!`, 'success')
       setSelecionados(new Set())
     } catch (err: unknown) {
       toast((err as Error).message || 'Erro ao agendar', 'error')

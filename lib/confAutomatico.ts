@@ -1,15 +1,13 @@
 import QRCode from 'qrcode'
 import dayjs from 'dayjs'
-import { createClient } from '@supabase/supabase-js'
+import { createAdminClient } from './supabase/admin'
 import { Pix } from './pix'
 import { enviarMensagem, enviarImagemBuffer } from './whatsapp'
 import { gerarImagemResultado, gerarImagemRenovacao } from './gerarImagem'
 import { totalCotas, criarCobrancasMensal } from './cobrancaMensal'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-)
+// Chave do servidor: a pública não tem permissão de gravar (MIGRATION_PERMISSOES.sql)
+const db = createAdminClient
 
 const WA_JID   = process.env.WHATSAPP_GRUPO_ID || ''
 const API_BASE = 'https://servicebus2.caixa.gov.br/portaldeloterias/api/'
@@ -209,7 +207,7 @@ async function enviarImagensResultado(waJID: string, params: any) {
 
 async function buscarChavePix() {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await db()
       .from('chave_pix').select('chave, nome, cidade').order('id', { ascending: false }).limit(1)
     if (error || !data?.length) {
       console.warn('Chave PIX não encontrada no Supabase.')
@@ -377,12 +375,12 @@ function montarBlocoJogo(idx: number, nome: string, dest: string, acertos: numbe
 
 async function deletarEspeciais(modalidade: string, nome_grupo: string) {
   try {
-    const { data: rows } = await supabase
+    const { data: rows } = await db()
       .from('jogos_mensal').select('id')
       .eq('modalidade', modalidade).eq('nome_grupo', nome_grupo).eq('status', 'A').eq('especial', 'S')
     const ids = (rows || []).map((r: { id: unknown }) => Number(r.id)).filter(Number.isFinite)
     if (!ids.length) return
-    const { error } = await supabase.from('jogos_mensal').delete().in('id', ids)
+    const { error } = await db().from('jogos_mensal').delete().in('id', ids)
     if (error) console.error('Erro ao deletar especiais:', error)
     else console.log(`🧹 ${ids.length} especiais excluídos.`)
   } catch (e) { console.error('Erro deletarEspeciais:', e) }
@@ -422,8 +420,8 @@ export async function processarConferencia(opts: { dataReferencia?: Date; confer
   const ref = opts.dataReferencia ?? new Date()
   const resumo: ItemResumo[] = []
 
-  const { data: grupos, error: errGrupos } = await supabase.from('grupo_bolao').select('*')
-  const { data: linhas, error: errLinhas  } = await supabase.from('jogos_mensal').select('*')
+  const { data: grupos, error: errGrupos } = await db().from('grupo_bolao').select('*')
+  const { data: linhas, error: errLinhas  } = await db().from('jogos_mensal').select('*')
 
   if (errGrupos) { console.error('Erro ao buscar grupo_bolao:', errGrupos); return resumo }
   if (errLinhas) { console.error('Erro ao buscar jogos_mensal:', errLinhas); return resumo }
@@ -545,7 +543,7 @@ export async function processarConferencia(opts: { dataReferencia?: Date; confer
 
         if (premiosPorAposta.length) {
           const hoje = dayjs().format('YYYY-MM-DD')
-          await supabase.from('apuracao_mensal').upsert(
+          await db().from('apuracao_mensal').upsert(
             premiosPorAposta.map(p => ({
               data: hoje, modalidade: cfg.modalidade, nome_grupo: cfg.nome_grupo,
               aposta_seq: p.seq, valor_premio: p.valor,
@@ -612,7 +610,7 @@ export async function processarConferencia(opts: { dataReferencia?: Date; confer
         return { seq: idx + 1, a, idx, nome: (a.apostador || '').trim(), nums, acertos, premiado }
       })
 
-      const { data: apuracoes } = await supabase.from('apuracao_mensal').select('valor_premio')
+      const { data: apuracoes } = await db().from('apuracao_mensal').select('valor_premio')
         .eq('modalidade', cfg.modalidade).eq('nome_grupo', cfg.nome_grupo)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const acumuladoAntes      = (apuracoes || []).reduce((s: number, a: any) => s + toNum(a.valor_premio), 0)
@@ -639,7 +637,7 @@ export async function processarConferencia(opts: { dataReferencia?: Date; confer
 
       if (premiosPorAposta.length) {
         const hoje = dayjs().format('YYYY-MM-DD')
-        await supabase.from('apuracao_mensal').upsert(
+        await db().from('apuracao_mensal').upsert(
           premiosPorAposta.map(p => ({
             data: hoje, modalidade: cfg.modalidade, nome_grupo: cfg.nome_grupo,
             aposta_seq: p.seq, valor_premio: p.valor,
@@ -717,14 +715,14 @@ export async function processarConferencia(opts: { dataReferencia?: Date; confer
           } catch (e) { console.error('[MENSAL] Erro na cobrança individual:', (e as Error).message) }
         }
 
-        await supabase.from('jogos_mensal').update({
+        await db().from('jogos_mensal').update({
           concurso_inicio: concursoFim + 1, concurso_fim: concursoFim + teimosinha, concurso_ultimo: null,
         }).eq('modalidade', cfg.modalidade).eq('nome_grupo', cfg.nome_grupo)
 
-        await supabase.from('apuracao_mensal').delete()
+        await db().from('apuracao_mensal').delete()
           .eq('modalidade', cfg.modalidade).eq('nome_grupo', cfg.nome_grupo)
       } else {
-        await supabase.from('jogos_mensal').update({ concurso_ultimo: proxConcurso })
+        await db().from('jogos_mensal').update({ concurso_ultimo: proxConcurso })
           .eq('modalidade', cfg.modalidade).eq('nome_grupo', cfg.nome_grupo)
       }
       item('conferido', proxConcurso)

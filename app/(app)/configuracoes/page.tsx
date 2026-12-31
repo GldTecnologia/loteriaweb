@@ -13,7 +13,7 @@ import { useToast } from '@/components/ui/toast'
 import { PageHeader } from '@/components/ui/pagina'
 import { CheckCircle, QrCode, Settings, XCircle } from 'lucide-react'
 import { isAdminEmail } from '@/lib/auth'
-import type { ChavePix } from '@/types'
+import { enviarApi } from '@/lib/enviarApi'
 import { validarChavePix, DICA_PIX, type TipoPix } from '@/lib/validarPix'
 
 const TIPO_PIX = ['CPF', 'CNPJ', 'EMAIL', 'TELEFONE', 'ALEATORIA'] as const
@@ -21,7 +21,6 @@ const TIPO_PIX = ['CPF', 'CNPJ', 'EMAIL', 'TELEFONE', 'ALEATORIA'] as const
 export default function ConfiguracoesPage() {
   const router = useRouter()
   const { toast } = useToast()
-  const [chavePix, setChavePix] = useState<ChavePix | null>(null)
 
   useEffect(() => {
     createClient().auth.getUser().then(({ data }) => {
@@ -35,7 +34,6 @@ export default function ConfiguracoesPage() {
     const supabase = createClient()
     const pixRes = await supabase.from('chave_pix').select('*').limit(1).single()
     if (pixRes.data) {
-      setChavePix(pixRes.data)
       setFormPix({
         chave: pixRes.data.chave ?? '',
         tipo: pixRes.data.tipo ?? 'EMAIL',
@@ -56,18 +54,15 @@ export default function ConfiguracoesPage() {
     if (!formPix.cidade.trim()) { toast('Informe a cidade', 'error'); return }
     const v = validarChavePix(formPix.tipo as TipoPix, formPix.chave)
     if (!v.valido) { toast(v.erro ?? 'Chave PIX inválida', 'error'); return }
-    // Salva a chave já normalizada (ex: +5511... para telefone)
-    const dadosSalvar = { ...formPix, chave: v.formatado ?? formPix.chave }
     setLoadingPix(true)
-    const supabase = createClient()
-    if (chavePix) {
-      await supabase.from('chave_pix').update(dadosSalvar).eq('id', chavePix.id)
-    } else {
-      await supabase.from('chave_pix').insert(dadosSalvar)
+    try {
+      await enviarApi('/api/chave-pix', 'PUT', formPix)
+      toast('Chave PIX salva!', 'success')
+      loadData()
+    } catch (e) {
+      toast((e as Error).message, 'error')
     }
-    toast('Chave PIX salva!', 'success')
     setLoadingPix(false)
-    loadData()
   }
 
   return (

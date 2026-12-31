@@ -155,7 +155,7 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 - **Prazo:** a tela confere a cada 10 segundos e bloqueia a inclusão quando ele vence. Não há exceção para administrador.
 - **Total:** mesma regra da cobrança (`valorLote`): uma cota por participante distinto na lista, não por jogo.
 - **Gravação no servidor:** `POST /api/jogos` exige login, confere prazo, quantidade por participante, dezenas, PIX e duplicidade, e grava com a `service_role`. Um envio por vez em cada bolão. Quem entrou pelo WhatsApp grava sempre com o número confirmado no login.
-- **Permissão no banco:** a rota só vale como barreira depois de rodar `MIGRATION_JOGOS_SERVIDOR.sql`, que impede gravar direto com a chave pública.
+- **Permissão no banco:** a rota só vale como barreira depois de rodar `MIGRATION_PERMISSOES.sql` (seção 3).
 - **Fontes** ficam em `app/fonts/` (Inter, Manrope e Poppins, licença OFL). Com `next/font/google` a compilação falhava de vez em quando, conforme a resposta do Google.
 
 ### 2.15 Editar bolão
@@ -173,6 +173,10 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
   - O antigo `token_acesso_ok=1` era criado no navegador e podia ser **forjado**; foi eliminado.
   - Segredo: `ACESSO_SECRET` ou, na falta dele, `SUPABASE_SERVICE_ROLE_KEY`.
 - **Sair** (botão ou 3 minutos sem uso) encerra só a sessão daquele aparelho (`scope: 'local'`). Sem isso, o Supabase derruba a conta em todos. O tempo sem uso é compartilhado entre as abas do navegador.
+- **Gravação só pelo servidor:** nenhuma tela grava direto no banco. Bolões (`/api/boloes`), pagamento do jogo (`/api/jogos/[id]`), chave PIX (`/api/chave-pix`), agendamento da conferência (`/api/jogos-mensal`) e sincronização exigem admin; a conferência automática usa a `service_role`. **Tela nova que grave algo precisa de rota no servidor** (`lib/enviarApi.ts` na tela, `exigirAdmin()` na rota).
+- ⚠️ **Só vale como barreira depois de rodar `MIGRATION_PERMISSOES.sql`.** Até lá a chave pública ainda grava.
+- ⚠️ **Leitura ainda aberta:** com a chave pública dá para ler `jogos` (nome, telefone, chave PIX), `tokens_acesso` e as demais tabelas antigas. Falta passar as consultas para o servidor.
+- ⚠️ **Cadastro de contas aberto no Supabase** (Authentication → Sign In / Providers → "Allow new users to sign up"): qualquer pessoa cria um login por e-mail. Recomendado desligar.
 - **Chave `service_role`:** só no servidor, no arquivo `/loteriaweb/.env.production.local` da VPS (chmod 600, **fora do git**).
 - **Tabelas novas** (`cobrancas`, `comprovantes`, `participantes_grupo`, `codigos_acesso`, `agendador_conferencia`): RLS ligado e sem políticas públicas; só o servidor acessa.
 - **APIs de admin** (`/api/participantes`, `/api/cobrancas-mensal`, `/api/agendador`, `POST /api/bilhete`): exigem login de admin (`lib/adminServer.ts` + `NEXT_PUBLIC_ADMIN_EMAILS`).
@@ -192,7 +196,7 @@ Rodar no **SQL Editor do Supabase**, nesta ordem. Todas podem ser executadas de 
 | `MIGRATION_AGENDADOR.sql` | `agendador_conferencia` (+ coluna `agendamentos jsonb`) | ✅ rodada |
 | `MIGRATION_MENSAL.sql` | `participantes_grupo`; colunas `nome_grupo, modalidade, participante_id, ciclo_inicio, ciclo_fim` em `cobrancas` | ✅ rodada |
 | `MIGRATION_ACESSO.sql` | `boloes.apostas_ate`, `codigos_acesso` | ✅ rodada |
-| `MIGRATION_JOGOS_SERVIDOR.sql` | retira a permissão pública de inserir em `jogos` (só depois de publicar `/api/jogos`) | ⏳ pendente |
+| `MIGRATION_PERMISSOES.sql` | retira da chave pública o direito de gravar em `jogos`, `boloes`, `chave_pix`, `jogos_mensal`, `grupo_bolao` e `apuracao_mensal` (só depois de publicar as rotas) | ⏳ pendente |
 
 Sem migration, o código degrada sem quebrar: o mensal sem participantes segue a regra antiga.
 
@@ -225,7 +229,7 @@ Sem migration, o código degrada sem quebrar: o mensal sem participantes segue a
 - `cobrancas`, `cobrancas-mensal`, `participantes`, `bilhete`, `agendador`;
 - `dashboard`;
 - `jogos`;
-- `boloes/[id]`;
+- `boloes`, `boloes/[id]`, `jogos/[id]`, `chave-pix`, `jogos-mensal`;
 - `acesso/solicitar`, `acesso/verificar`, `acesso/me`, `acesso/sair`.
 
 ---

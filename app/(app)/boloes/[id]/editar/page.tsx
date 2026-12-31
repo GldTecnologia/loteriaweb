@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Carregando, PageHeader, Vazio } from '@/components/ui/pagina'
 import { useToast } from '@/components/ui/toast'
+import { enviarApi } from '@/lib/enviarApi'
 import type { Bolao } from '@/types'
 
 export default function EditarBolaoPage() {
@@ -31,13 +32,7 @@ export default function EditarBolaoPage() {
   }, [id, router])
 
   async function salvar(novo: DadosBolao) {
-    const r = await fetch(`/api/boloes/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(novo),
-    })
-    const j = await r.json().catch(() => null)
-    if (!j?.ok) throw new Error(j?.erro || 'Erro ao salvar o bolão')
+    await enviarApi(`/api/boloes/${id}`, 'PATCH', novo)
     toast('Bolão atualizado!', 'success')
     router.push('/boloes')
   }

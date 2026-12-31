@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { FileText, Download, Search, CheckCircle2, RotateCcw } from 'lucide-react'
+import { isAdminEmail } from '@/lib/auth'
+import { enviarApi } from '@/lib/enviarApi'
 import { formatBRL, formatDate } from '@/lib/utils'
 import type { Jogo } from '@/types'
 
@@ -33,7 +35,7 @@ export default function RelatoriosPage() {
         supabase.from('jogos').select('*, bolao:boloes(*)').order('data', { ascending: false }).limit(200),
       ])
 
-      setIsAdmin(!!sessionRes.data.user)
+      setIsAdmin(isAdminEmail(sessionRes.data.user?.email))
       setJogos((jogosRes.data as Jogo[]) || [])
       setLoading(false)
     }
@@ -42,10 +44,9 @@ export default function RelatoriosPage() {
 
   async function alterarPagamento(id: number, status: 'pago' | 'pendente') {
     setAtualizando(id)
-    const supabase = createClient()
-    const { error } = await supabase.from('jogos').update({ status_pagamento: status }).eq('id', id)
-    if (error) {
-      toast('Erro ao atualizar pagamento', 'error')
+    const erro = await enviarApi(`/api/jogos/${id}`, 'PATCH', { status_pagamento: status }).then(() => null, (e: Error) => e.message)
+    if (erro) {
+      toast(erro, 'error')
     } else {
       setJogos(prev => prev.map(j => j.id === id ? { ...j, status_pagamento: status } : j))
       toast(status === 'pago' ? 'Pagamento confirmado!' : 'Pagamento estornado', status === 'pago' ? 'success' : 'info')

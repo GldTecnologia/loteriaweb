@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { ehAdmin } from '@/lib/adminServer'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 export async function POST(request: NextRequest) {
   try {
+    if (!(await ehAdmin())) return NextResponse.json({ error: 'Não autorizado' }, { status: 403 })
     const { bolao_id } = await request.json()
     if (!bolao_id) {
       return NextResponse.json({ error: 'bolao_id obrigatório' }, { status: 400 })
     }
 
-    const supabase = await createClient()
+    const supabase = createAdminClient()
 
     const { data: bolao, error: bolaoErr } = await supabase
       .from('boloes')

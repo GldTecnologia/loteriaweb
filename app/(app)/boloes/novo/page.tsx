@@ -8,6 +8,8 @@ import { BolaoForm, type DadosBolao } from '@/components/boloes/BolaoForm'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/pagina'
 import { useToast } from '@/components/ui/toast'
+import { isAdminEmail } from '@/lib/auth'
+import { enviarApi } from '@/lib/enviarApi'
 import { createClient } from '@/lib/supabase/client'
 
 export default function NovoBolaoPage() {
@@ -16,21 +18,12 @@ export default function NovoBolaoPage() {
 
   useEffect(() => {
     createClient().auth.getUser().then(({ data }) => {
-      if (!data.user) router.replace('/dashboard')
+      if (!isAdminEmail(data.user?.email)) router.replace('/dashboard')
     })
   }, [router])
 
   async function criar(dados: DadosBolao) {
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    const { apostas_ate, ...resto } = dados
-    const { error } = await supabase.from('boloes').insert({
-      ...resto,
-      ...(apostas_ate ? { apostas_ate } : {}),
-      status: 'aberto',
-      created_by: user?.id || null,
-    })
-    if (error) throw error
+    await enviarApi('/api/boloes', 'POST', dados)
     toast('Bolão criado com sucesso!', 'success')
     router.push('/boloes')
   }
