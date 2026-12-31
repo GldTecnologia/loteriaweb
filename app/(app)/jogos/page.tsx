@@ -3,19 +3,20 @@
 import { Suspense, useEffect, useState, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { NumberPicker } from '@/components/NumberPicker'
+import { ContestSummaryCard } from '@/components/games/ContestSummaryCard'
+import { GamesListPanel } from '@/components/games/GamesListPanel'
+import { GamesPageSkeleton } from '@/components/games/GamesPageSkeleton'
+import { LotteryTicketCard } from '@/components/games/LotteryTicketCard'
+import { ParticipantForm } from '@/components/games/ParticipantForm'
 import { SorteioGlobo } from '@/components/SorteioGlobo'
 import { useToast } from '@/components/ui/toast'
-import { Ticket, Trash2, Plus, CheckCircle, Shuffle, ShoppingCart, QrCode, XCircle, Phone, Lock, Clock, Disc3 } from 'lucide-react'
-import { CabecalhoBolao, Carregando, Dados, Vazio } from '@/components/ui/pagina'
+import { Lock, Ticket } from 'lucide-react'
+import { Aviso, PageHeader, Vazio } from '@/components/ui/pagina'
 import { corModalidade } from '@/lib/modalidades'
 import { TermosModal } from '@/components/TermosModal'
-import { pad2, pad3, numerosToAposta, formatBRL, formatDate, normalizarTelefone, prazoApostas, apostasAbertas, formatarPrazo } from '@/lib/utils'
+import { pad3, numerosToAposta, normalizarTelefone, apostasAbertas } from '@/lib/utils'
 import { MODALIDADE_CONFIG } from '@/types'
 import type { Bolao, Modalidade, JogoStaging } from '@/types'
 import Link from 'next/link'
@@ -38,6 +39,13 @@ function JogosPageContent() {
   const [bolaoAtivo, setBolaoAtivo] = useState<Bolao | null>(null)
   const [loadingBolao, setLoadingBolao] = useState(true)
   const [mostrarTermos, setMostrarTermos] = useState(false)
+
+  // O prazo pode vencer com a tela aberta
+  const [agora, setAgora] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 10_000)
+    return () => clearInterval(t)
+  }, [])
 
   const [participante, setParticipante] = useState('')
   const [chavePix, setChavePix] = useState('')
@@ -259,20 +267,17 @@ function JogosPageContent() {
     const telefoneNorm = normalizarTelefone(telefone)
     if (!telefoneNorm) { toast('Informe o WhatsApp com DDD (ex: 11999999999)', 'error'); return }
     const qtdJogosMax = bolaoAtivo.qtd_jogos ?? 99
-    console.log('[confirmarTodos] qtdJogosMax:', qtdJogosMax, '| staging.length:', staging.length)
     setSalvando(true)
 
     try {
       const supabase = createClient()
 
       const participantesNoStaging = [...new Set(staging.map(j => j.participante))]
-      const { data: jogosExistentes, error: errExistentes } = await supabase
+      const { data: jogosExistentes } = await supabase
         .from('jogos')
         .select('participante')
         .eq('bolao_id', bolaoAtivo.id)
         .in('participante', participantesNoStaging)
-
-      console.log('[confirmarTodos] jogosExistentes:', jogosExistentes, '| errExistentes:', errExistentes)
 
       const faltando: string[] = []
       for (const p of participantesNoStaging) {
@@ -283,13 +288,10 @@ function JogosPageContent() {
           j.participante.toLowerCase() === p.toLowerCase()
         ).length
         const total = savedCount + stagingCount
-        console.log(`[confirmarTodos] participante="${p}" saved=${savedCount} staging=${stagingCount} total=${total} max=${qtdJogosMax} bloqueado=${total < qtdJogosMax}`)
         if (total < qtdJogosMax) {
           faltando.push(`${p} (${total}/${qtdJogosMax})`)
         }
       }
-
-      console.log('[confirmarTodos] faltando:', faltando)
 
       if (faltando.length > 0) {
         toast(
@@ -383,7 +385,7 @@ function JogosPageContent() {
     }
   }
 
-  if (loadingBolao) return <Carregando texto="Verificando bolão ativo" />
+  if (loadingBolao) return <GamesPageSkeleton />
 
   if (!bolaoAtivo) {
     return (
@@ -402,9 +404,13 @@ function JogosPageContent() {
   const modalidade = bolaoAtivo.modalidade as Modalidade
   const qtdNumeros = bolaoAtivo.qtd_numeros ?? MODALIDADE_CONFIG[modalidade].minQtd
   const qtdJogosMax = bolaoAtivo.qtd_jogos ?? 99
+  const bloqueado = !apostasAbertas(bolaoAtivo, new Date(agora))
 
-  const cor = corModalidade(modalidade)
-  const prazo = prazoApostas(bolaoAtivo)
+  const nomeAtual = participante.trim().toLowerCase()
+  const jogosNaLista = (nome: string) => staging.filter(j => j.participante.toLowerCase() === nome).length
+  const usados = jogosSalvosParticipante + jogosNaLista(nomeAtual)
+  // Sem nome digitado, a lista mostra a contagem do último participante incluído
+  const contagemDe = participante.trim() || (staging.at(-1)?.participante ?? '')
 
   return (
     <>
@@ -414,335 +420,42 @@ function JogosPageContent() {
       onFechar={() => setGloboAberto(false)}
       modalidade={modalidade}
       dezenas={qtdNumeros}
-      cor={cor}
+      cor={corModalidade(modalidade)}
       onUsar={nums => { setSelecionados(nums); setGloboAberto(false) }}
     />
-    <div className="space-y-4 sm:space-y-6">
-      {/* Identificação do bolão */}
-      <Card className="overflow-hidden">
-        <CabecalhoBolao nivel="h1" modalidade={modalidade} concurso={bolaoAtivo.concurso} legenda="Incluir jogos" />
-        <CardContent className="pt-4 sm:pt-4">
-          <Dados itens={[
-            { rotulo: 'Sorteio', valor: `${formatDate(bolaoAtivo.data_sorteio)}${bolaoAtivo.hora_sorteio ? `, ${bolaoAtivo.hora_sorteio.slice(0, 5)}` : ''}` },
-            ...(prazo ? [{
-              rotulo: 'Apostas até',
-              valor: (
-                <span className={`inline-flex items-center gap-1.5 ${apostasAbertas(bolaoAtivo) ? '' : 'text-red-700'}`}>
-                  {apostasAbertas(bolaoAtivo) ? <Clock className="h-3.5 w-3.5" aria-hidden /> : <Lock className="h-3.5 w-3.5" aria-hidden />}
-                  {formatarPrazo(prazo)}{!apostasAbertas(bolaoAtivo) && ' (encerradas)'}
-                </span>
-              ),
-            }] : []),
-            { rotulo: 'Prêmio estimado', valor: formatBRL(bolaoAtivo.valor_premio_inicial) },
-          ]} />
-        </CardContent>
-      </Card>
+    <div data-largura="total" className="space-y-4">
+      <PageHeader icone={Ticket} titulo="Incluir jogos" descricao="Registro e gerenciamento de apostas." />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-        {/* Formulário */}
-        <div className="lg:col-span-2 space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Ticket className="h-4 w-4 text-blue-700" />
-                Novo jogo
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label>Participante *</Label>
-                  <div className="relative">
-                    <Input
-                      placeholder="Nome e sobrenome"
-                      value={participante}
-                      onChange={e => setParticipante(e.target.value.toUpperCase())}
-                      className={
-                        participante.trim()
-                          ? validarNome(participante).valido
-                            ? 'border-green-500 pr-9'
-                            : 'border-red-400 pr-9'
-                          : ''
-                      }
-                    />
-                    {participante.trim() && (
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                        {validarNome(participante).valido
-                          ? <CheckCircle className="h-4 w-4 text-green-600" />
-                          : <XCircle className="h-4 w-4 text-red-500" />}
-                      </span>
-                    )}
-                  </div>
-                  {participante.trim() && !validarNome(participante).valido && (
-                    <p className="text-xs text-red-500">{validarNome(participante).erro}</p>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Sequência (automática)</Label>
-                  <Input
-                    value={nextSeq}
-                    readOnly
-                    className="bg-slate-50 text-slate-500 font-mono cursor-not-allowed"
-                  />
-                </div>
-              </div>
+      <ContestSummaryCard bolao={bolaoAtivo} aberto={!bloqueado} />
 
-              <div className="space-y-1.5">
-                <Label className="flex items-center gap-1.5">
-                  <QrCode className="h-3.5 w-3.5 text-slate-400" />
-                  Chave PIX do participante *
-                  {chavePix.trim() && (() => {
-                    const tipo = detectarTipoPix(chavePix)
-                    return tipo ? (
-                      <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">{tipo}</span>
-                    ) : null
-                  })()}
-                </Label>
-                <div className="relative">
-                  <Input
-                    placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória (UUID)"
-                    value={chavePix}
-                    onChange={e => setChavePix(e.target.value)}
-                    className={
-                      chavePix.trim()
-                        ? validarChavePixAuto(chavePix).valido
-                          ? 'border-green-500 pr-9'
-                          : 'border-red-400 pr-9'
-                        : ''
-                    }
-                  />
-                  {chavePix.trim() && (
-                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                      {validarChavePixAuto(chavePix).valido
-                        ? <CheckCircle className="h-4 w-4 text-green-600" />
-                        : <XCircle className="h-4 w-4 text-red-500" />}
-                    </span>
-                  )}
-                </div>
-                {chavePix.trim() && !validarChavePixAuto(chavePix).valido && (
-                  <p className="text-xs text-red-500">{validarChavePixAuto(chavePix).erro}</p>
-                )}
-              </div>
+      {bloqueado && (
+        <Aviso icone={Lock}>O prazo de inclusão de jogos para este concurso foi encerrado.</Aviso>
+      )}
 
-              <div className="space-y-1.5">
-                <Label className="flex items-center gap-1.5">
-                  <Phone className="h-3.5 w-3.5 text-slate-400" />
-                  WhatsApp para confirmação do pagamento *
-                </Label>
-                <div className="relative">
-                  <Input
-                    type="tel"
-                    inputMode="numeric"
-                    placeholder="DDD + número (ex: 11999999999)"
-                    value={telefone}
-                    readOnly={telefoneConfirmado}
-                    onChange={e => setTelefone(e.target.value.replace(/[^\d()+\s-]/g, ''))}
-                    className={
-                      telefone.trim()
-                        ? normalizarTelefone(telefone) ? 'border-green-500 pr-9' : 'border-red-400 pr-9'
-                        : ''
-                    }
-                  />
-                  {telefone.trim() && (
-                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                      {normalizarTelefone(telefone)
-                        ? <CheckCircle className="h-4 w-4 text-green-600" />
-                        : <XCircle className="h-4 w-4 text-red-500" />}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500">
-                  {telefoneConfirmado
-                    ? 'Número confirmado pelo código do WhatsApp. O robô vai te chamar nele para receber o comprovante do PIX.'
-                    : 'Nosso robô vai te chamar nesse número para receber o comprovante do PIX.'}
-                </p>
-              </div>
-
-              {/* Regras fixas do bolão */}
-              <div
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm"
-                style={{ background: `${cor}10`, border: `1px solid ${cor}30` }}
-              >
-                <div className="flex-1" style={{ color: cor }}>
-                  <span className="font-semibold">{qtdNumeros} números</span>{' por jogo'}
-                  &nbsp;·&nbsp;
-                  máx. <span className="font-semibold">{qtdJogosMax} jogo{qtdJogosMax > 1 ? 's' : ''}</span> por participante
-                </div>
-                {participante.trim() && (
-                  <div className="shrink-0">
-                    {(() => {
-                      const jogosNoStaging = staging.filter(j => j.participante.toLowerCase() === participante.trim().toLowerCase()).length
-                      const usados = jogosSalvosParticipante + jogosNoStaging
-                      const restam = qtdJogosMax - usados
-                      return (
-                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${restam > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                          {restam > 0 ? `${restam} restante${restam > 1 ? 's' : ''}` : 'Limite atingido'}
-                        </span>
-                      )
-                    })()}
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                  <Label>Escolha os {qtdNumeros} números</Label>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {selecionados.length > 0 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setSelecionados([])}
-                        className="text-red-500"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Limpar
-                      </Button>
-                    )}
-                    {selecionados.length > 0 && selecionados.length < qtdNumeros && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={completarJogo}
-                        className="text-green-700"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Completar ({qtdNumeros - selecionados.length})
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={gerarSurpresinha}
-                      className="text-blue-700"
-                    >
-                      <Shuffle className="h-3.5 w-3.5" />
-                      Surpresinha
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setGloboAberto(true)}
-                      style={{ color: cor }}
-                    >
-                      <Disc3 className="h-3.5 w-3.5" />
-                      Sortear no globo
-                    </Button>
-                  </div>
-                </div>
-                <NumberPicker
-                  modalidade={modalidade}
-                  quantidade={qtdNumeros}
-                  selecionados={selecionados}
-                  onChange={setSelecionados}
-                />
-              </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                style={{ borderColor: `${cor}55`, color: cor }}
-                onClick={adicionarAoStaging}
-                disabled={selecionados.length !== qtdNumeros || verificando}
-                loading={verificando}
-              >
-                <Plus className="h-4 w-4" />
-                {verificando ? 'Verificando...' : 'Adicionar à lista'}
-                {!verificando && selecionados.length > 0 && selecionados.length < qtdNumeros && (
-                  <span className="text-xs text-slate-400 ml-1">({selecionados.length}/{qtdNumeros})</span>
-                )}
-              </Button>
-            </CardContent>
-          </Card>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12 xl:gap-5">
+        <div className="min-w-0 space-y-4 xl:col-span-8">
+          <ParticipantForm
+            nome={participante} onNome={setParticipante} validaNome={validarNome(participante)}
+            sequencia={nextSeq}
+            pix={chavePix} onPix={setChavePix} validaPix={validarChavePixAuto(chavePix)} tipoPix={detectarTipoPix(chavePix)}
+            telefone={telefone} onTelefone={setTelefone} telefoneValido={!!normalizarTelefone(telefone)} telefoneConfirmado={telefoneConfirmado}
+            desabilitado={bloqueado || salvando}
+          />
+          <LotteryTicketCard
+            modalidade={modalidade} dezenas={qtdNumeros} maxJogos={qtdJogosMax}
+            restantes={nomeAtual ? qtdJogosMax - usados : null}
+            selecionados={selecionados} onSelecionar={setSelecionados}
+            onSurpresinha={gerarSurpresinha} onCompletar={completarJogo} onGlobo={() => setGloboAberto(true)}
+            onAdicionar={adicionarAoStaging} verificando={verificando} bloqueado={bloqueado || salvando}
+          />
         </div>
-
-        {/* Staging Area */}
-        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <Card className={staging.length > 0 ? 'border-blue-200' : ''}>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <ShoppingCart className="h-4 w-4 text-blue-700" />
-                  Lista de jogos
-                </CardTitle>
-                {staging.length > 0 && (
-                  <Badge variant="default">{staging.length}</Badge>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {staging.length === 0 ? (
-                <div className="py-8 text-center text-slate-500">
-                  <ShoppingCart className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-                  <p className="text-sm">Adicione jogos à lista antes de confirmar</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {staging.map(jogo => (
-                    <div
-                      key={jogo.tempId}
-                      className="bg-slate-50 border border-slate-200 rounded-lg p-3"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span
-                              className="font-mono text-xs px-1.5 py-0.5 rounded"
-                              style={{ background: `${cor}18`, color: cor }}
-                            >
-                              #{jogo.sequencia}
-                            </span>
-                            <span className="text-sm font-semibold text-slate-900 truncate">
-                              {jogo.participante}
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-500 font-mono leading-relaxed">
-                            {jogo.numeros.map(n => pad2(n)).join(', ')}
-                          </p>
-                          <p className="text-xs text-slate-400 mt-0.5">
-                            {jogo.quantidade} números
-                          </p>
-                          {jogo.chavePix && (
-                            <p className="text-xs text-green-600 mt-0.5 flex items-center gap-1">
-                              <QrCode className="h-3 w-3" />
-                              PIX: {jogo.chavePix}
-                            </p>
-                          )}
-                        </div>
-                        <button
-                          onClick={() => removerDoStaging(jogo.tempId)}
-                          aria-label={`Remover jogo ${jogo.sequencia}`}
-                          className="-m-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-
-                  <Button
-                    className="w-full"
-                    variant="success"
-                    size="lg"
-                    onClick={confirmarTodos}
-                    loading={salvando}
-                  >
-                    <CheckCircle className="h-4 w-4" />
-                    Confirmar {staging.length} Jogo{staging.length > 1 ? 's' : ''}
-                  </Button>
-                  <p className="text-xs text-center text-slate-400">
-                    Após confirmar, você verá o comprovante e o QR Code PIX
-                  </p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+        <aside className="min-w-0 xl:sticky xl:top-[88px] xl:col-span-4">
+          <GamesListPanel
+            modalidade={modalidade} jogos={staging} contagemDe={contagemDe} usados={nomeAtual ? usados : jogosNaLista(contagemDe.toLowerCase())} salvos={jogosSalvosParticipante} maxJogos={qtdJogosMax}
+            valorCota={bolaoAtivo.valor_cota} onRemover={removerDoStaging} onConfirmar={confirmarTodos}
+            salvando={salvando} bloqueado={bloqueado}
+          />
+        </aside>
       </div>
     </div>
     </>
@@ -752,7 +465,7 @@ function JogosPageContent() {
 export default function JogosPage() {
   return (
     <Suspense
-      fallback={<Carregando />}
+      fallback={<GamesPageSkeleton />}
     >
       <JogosPageContent />
     </Suspense>

@@ -19,7 +19,7 @@ export function PageHeader({ icone: Icone, titulo, descricao, voltar, children }
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{titulo}</h1>
+          <h1 className="font-titulo text-[22px] font-extrabold leading-tight tracking-tight text-slate-900 sm:text-[26px]">{titulo}</h1>
           {descricao && <p className="mt-0.5 max-w-2xl text-sm text-slate-500">{descricao}</p>}
         </div>
       </div>

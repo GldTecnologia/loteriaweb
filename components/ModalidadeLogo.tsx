@@ -1,9 +1,7 @@
 // components/ModalidadeLogo.tsx — trevo e nome de cada loteria, em SVG (só para identificar a modalidade)
-import { Poppins } from 'next/font/google'
+import { poppins } from '@/app/fonts'
 import { corModalidade } from '@/lib/modalidades'
 import { cn } from '@/lib/utils'
-
-const poppins = Poppins({ weight: '800', subsets: ['latin'], display: 'swap' })
 
 const LOGOS: Record<string, { nome: string; cor: string }> = {
   'Mega-Sena':  { nome: 'mega-sena',  cor: '#20966E' },
@@ -28,7 +26,7 @@ export function ModalidadeLogo({ modalidade, clara, className }: { modalidade: s
   const logo = LOGOS[modalidade]
   return (
     <span
-      className={cn('inline-flex items-center gap-[0.22em] whitespace-nowrap leading-none tracking-[-0.045em] [word-spacing:0.12em]', poppins.className, className)}
+      className={cn('inline-flex items-center gap-[0.22em] whitespace-nowrap font-extrabold leading-none tracking-[-0.045em] [word-spacing:0.12em]', poppins.className, className)}
       style={{ color: clara ? '#fff' : logo?.cor ?? corModalidade(modalidade) }}
     >
       <Trevo className="h-[1.15em] w-[1.15em] shrink-0" />

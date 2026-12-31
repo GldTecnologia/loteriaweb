@@ -1,10 +1,7 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Manrope } from 'next/font/google'
+import { inter, manrope } from './fonts'
 import './globals.css'
 import { ToastProvider } from '@/components/ui/toast'
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' })
-const manrope = Manrope({ subsets: ['latin'], weight: ['700', '800'], variable: '--font-manrope', display: 'swap' })
 
 // Aplica o menu recolhido antes da primeira pintura, para a tela não saltar
 const MENU_SALVO = `try{if(localStorage.getItem('menu_recolhido')==='1')document.documentElement.dataset.menu='recolhido'}catch{}`

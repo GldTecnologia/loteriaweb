@@ -1,8 +1,6 @@
 // components/LotteryLogo.tsx — marca do Gestão de Apostas: volante inclinado, dezenas douradas e confirmação
-import { Manrope } from 'next/font/google'
+import { manrope } from '@/app/fonts'
 import { cn } from '@/lib/utils'
-
-const manrope = Manrope({ weight: '800', subsets: ['latin'], display: 'swap' })
 
 const DOURADO = '#FFB52E'
 const MARINHO = '#082E57'
@@ -68,7 +66,7 @@ export default function LotteryLogo({
     <div className={cn('flex min-w-0 items-center', horizontal ? 'gap-2.5' : 'flex-col text-center', className)}>
       <Simbolo size={size} className={symbolClassName} />
       <Nome
-        className={cn('truncate leading-tight tracking-[-0.04em]', manrope.className, textClassName)}
+        className={cn('truncate font-extrabold leading-tight tracking-[-0.04em]', manrope.className, textClassName)}
         style={{ color: variant === 'light' ? '#fff' : MARINHO, fontSize: textClassName ? undefined : size * 0.19 }}
       >
         Gestão de Apostas
