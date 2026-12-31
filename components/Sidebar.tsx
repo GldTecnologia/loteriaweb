@@ -8,7 +8,7 @@ import { MenuConta } from './layout/MenuConta'
 import { useSessao } from '@/hooks/useSessao'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  LayoutDashboard, Ticket, ListChecks, MessageCircle, FileText, Settings, LogOut, Menu, X, Layers,
+  LayoutDashboard, Ticket, MessageCircle, FileText, Settings, LogOut, Menu, X, Layers,
   CalendarCheck, Clock, Users, Megaphone, PanelLeft, type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -16,14 +16,12 @@ import { createClient } from '@/lib/supabase/client'
 import { useState, useEffect, type ReactElement } from 'react'
 
 // curto: nome usado na barra do celular
-// emailOnly: some para quem entrou pelo WhatsApp (participante sem login de e-mail)
-interface ItemNav { href: string; label: string; curto: string; icon: LucideIcon; adminOnly?: boolean; emailOnly?: boolean }
+interface ItemNav { href: string; label: string; curto: string; icon: LucideIcon; adminOnly?: boolean }
 
 const NAV: { grupo: string; itens: ItemNav[] }[] = [
   { grupo: 'Principal', itens: [
     { href: '/dashboard',     label: 'Dashboard',       curto: 'Início',      icon: LayoutDashboard },
     { href: '/jogos',         label: 'Incluir Jogos',   curto: 'Jogos',       icon: Ticket },
-    { href: '/conferencia',   label: 'Conferência',     curto: 'Conferir',    icon: ListChecks, emailOnly: true },
     { href: '/relatorios',    label: 'Relatórios',      curto: 'Relatórios',  icon: FileText },
   ] },
   { grupo: 'Gestão', itens: [
@@ -75,7 +73,7 @@ export function Sidebar() {
   }, [open])
 
   const grupos = NAV
-    .map(g => ({ ...g, itens: g.itens.filter(i => (!i.adminOnly || sessao?.admin) && (!i.emailOnly || sessao?.porEmail)) }))
+    .map(g => ({ ...g, itens: g.itens.filter(i => !i.adminOnly || sessao?.admin) }))
     .filter(g => g.itens.length)
   const ativo = (href: string) => pathname === href || pathname.startsWith(href + '/')
   const atual = grupos.flatMap(g => g.itens).find(i => ativo(i.href))

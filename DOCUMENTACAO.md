@@ -108,7 +108,7 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
   - O campo "Apostas até" fica em **Novo Bolão**.
   - A tela de jogos mostra o prazo e bloqueia o registro depois dele.
   - Funções `prazoApostas()` e `apostasAbertas()` em `lib/utils.ts`.
-- **Participante do WhatsApp:** vê Dashboard, Incluir Jogos e Relatórios. **Conferência** fica oculta no menu e bloqueada no `proxy.ts` (lista `SO_EMAIL`).
+- **Participante do WhatsApp:** vê Dashboard, Incluir Jogos e Relatórios. **Conferência** é bloqueada no `proxy.ts` (lista `SO_EMAIL`).
 
 ### 2.9 App instalável (PWA)
 - **Arquivos:** `app/manifest.ts`, `viewport`/`appleWebApp` em `app/layout.tsx`.
@@ -222,7 +222,7 @@ Sem migration, o código degrada sem quebrar: o mensal sem participantes segue a
 
 **Telas:**
 - **Participante e admin:** Dashboard, Incluir Jogos, Comprovante, Relatórios.
-- **Só login por e-mail:** Conferência.
+- **Só login por e-mail:** Conferência (`/conferencia`), fora do menu; o acesso é pelo atalho "Conferir resultados" do Dashboard.
 - **Admin:** Bolões (+ Novo e Editar, com "Apostas até"), Ag. Conferência, Agendador, Participantes, WhatsApp, Configurações (só chave PIX).
 
 **APIs novas:**
