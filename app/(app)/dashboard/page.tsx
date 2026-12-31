@@ -1,137 +1,120 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
-import { Card, CardContent } from '@/components/ui/card'
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
+import { Layers, Ticket, Users, Wallet } from 'lucide-react'
+import { ContestCard } from '@/components/dashboard/ContestCard'
+import { DashboardEmptyState } from '@/components/dashboard/DashboardEmptyState'
+import { DashboardFilters } from '@/components/dashboard/DashboardFilters'
+import { DashboardHeader } from '@/components/dashboard/DashboardHeader'
+import { DashboardKpiCard } from '@/components/dashboard/DashboardKpiCard'
+import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton'
+import { FinancialSummary } from '@/components/dashboard/FinancialSummary'
+import { Painel } from '@/components/dashboard/Painel'
+import { PoolTimeline } from '@/components/dashboard/PoolTimeline'
+import { QuickActions } from '@/components/dashboard/QuickActions'
+import { ServiceStatus } from '@/components/dashboard/ServiceStatus'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { CabecalhoBolao, Carregando, Dados, PageHeader, Vazio } from '@/components/ui/pagina'
-import { ChevronRight, FileText, LayoutDashboard, Layers, ListChecks, Plus, Ticket } from 'lucide-react'
-import Link from 'next/link'
-import { formatBRL, formatDate } from '@/lib/utils'
-import { isAdminEmail } from '@/lib/auth'
-import type { Bolao } from '@/types'
+import { Aviso } from '@/components/ui/pagina'
+import { FILTROS_PADRAO, useDashboard } from '@/hooks/useDashboard'
+import { cn, formatBRL } from '@/lib/utils'
+import type { PoolOption } from '@/types/dashboard'
 
-interface BolaoComStats {
-  bolao: Bolao
-  totalJogos: number
-  totalArrecadado: number
-  totalParticipantes: number
-}
-
-interface Stats {
-  boloesAbertos: number
-  boloes: BolaoComStats[]
-}
+const SEM_OPCOES: PoolOption[] = []
+const numero = (n: number | null | undefined) => n == null ? null : n > 0 && n < 10 ? `0${n}` : n.toLocaleString('pt-BR')
 
 export default function DashboardPage() {
-  const [stats, setStats] = useState<Stats>({ boloesAbertos: 0, boloes: [] })
-  const [loading, setLoading] = useState(true)
-  const [isAdmin, setIsAdmin] = useState(false)
-  const [logadoEmail, setLogadoEmail] = useState(false)
+  const router = useRouter()
+  const { filters, setFilters, data, erro, buscando, atualizar, intervalo, setIntervalo } = useDashboard()
+  const [bolaoId, setBolaoId] = useState<number | null>(null)
 
-  useEffect(() => {
-    async function load() {
-      const supabase = createClient()
-      const [boloesRes, jogosRes, userRes] = await Promise.all([
-        supabase.from('boloes').select('*').eq('status', 'aberto').order('created_at', { ascending: false }),
-        supabase.from('jogos').select('id, bolao_id, participante'),
-        supabase.auth.getUser(),
-      ])
-      setIsAdmin(isAdminEmail(userRes.data.user?.email))
-      setLogadoEmail(!!userRes.data.user)
-      const boloes = boloesRes.data || []
-      const jogos  = jogosRes.data || []
-      setStats({
-        boloesAbertos: boloes.length,
-        boloes: boloes.map(b => {
-          const jogosDoBolao = jogos.filter(j => Number(j.bolao_id) === Number(b.id))
-          const n = jogosDoBolao.length
-          const qtdJogos = Number(b.qtd_jogos) || 1
-          const totalParticipantes = Math.floor(n / qtdJogos)
-          // Arrecadado = participantes únicos × valor_cota (cada participante paga 1 cota independente de quantos jogos tem)
-          const participantesUnicos = new Set(jogosDoBolao.map(j => j.participante?.toLowerCase())).size
-          return { bolao: b, totalJogos: n, totalArrecadado: participantesUnicos * Number(b.valor_cota || 0), totalParticipantes }
-        }),
-      })
-      setLoading(false)
-    }
-    load()
-  }, [])
+  const falhou = !data && !!erro
+  const carregando = !data && !erro
+  const s = data?.summary
+  const atual = data?.contests.find(c => c.poolId === bolaoId) ?? data?.contests[0]
+  const filtrado = JSON.stringify(filters) !== JSON.stringify(FILTROS_PADRAO)
+  const tentar = <Button size="sm" variant="outline" className="mt-3" onClick={atualizar}>Tentar novamente</Button>
 
-  const atalhos = [
-    ...(isAdmin ? [{ href: '/boloes', label: 'Gerenciar bolões', desc: 'Abrir, encerrar e acompanhar', icon: Layers }] : []),
-    ...(logadoEmail ? [{ href: '/conferencia', label: 'Conferir resultados', desc: 'Verificar números sorteados', icon: ListChecks }] : []),
-    { href: '/relatorios', label: 'Relatórios', desc: 'Consultar jogos e pagamentos', icon: FileText },
-  ]
+  function verDetalhes(id: number) {
+    setBolaoId(id)
+    document.getElementById('andamento')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  const nomeAtual = atual && `${atual.specialName ?? atual.modality}, concurso ${atual.contestNumber}`
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        icone={LayoutDashboard}
-        titulo="Dashboard"
-        descricao={loading ? 'Visão geral dos bolões' : `${stats.boloesAbertos} ${stats.boloesAbertos === 1 ? 'bolão em andamento' : 'bolões em andamento'}`}
-      />
+    <div data-largura="total" className="space-y-6">
+      <DashboardHeader atualizadoEm={data?.updatedAt} buscando={buscando} onAtualizar={atualizar} intervalo={intervalo} onIntervalo={setIntervalo}>
+        <DashboardFilters filtros={filters} onChange={setFilters} opcoes={data?.options ?? SEM_OPCOES} />
+      </DashboardHeader>
 
-      {loading && <Carregando texto="Carregando bolões" />}
-
-      {!loading && stats.boloes.map(b => (
-        <Card key={b.bolao.id} className="overflow-hidden">
-          <CabecalhoBolao
-            modalidade={b.bolao.modalidade}
-            concurso={b.bolao.concurso}
-            legenda={`Sorteio em ${formatDate(b.bolao.data_sorteio)}${b.bolao.hora_sorteio ? `, às ${b.bolao.hora_sorteio.slice(0, 5)}` : ''}`}
-            etiqueta={<Badge variant="success">Aberto</Badge>}
-          />
-          <CardContent className="space-y-5 pt-4 sm:pt-5">
-            <Dados
-              className="lg:grid-cols-5"
-              itens={[
-                { rotulo: 'Prêmio estimado', valor: formatBRL(b.bolao.valor_premio_inicial) },
-                { rotulo: 'Valor da cota', valor: formatBRL(b.bolao.valor_cota) },
-                { rotulo: 'Jogos', valor: b.totalJogos },
-                { rotulo: 'Participantes', valor: b.totalParticipantes },
-                { rotulo: 'Arrecadado', valor: formatBRL(b.totalArrecadado) },
-              ]}
-            />
-            <div className="flex gap-2">
-              <Button asChild className="flex-1 sm:flex-none">
-                <Link href={`/jogos?bolao=${b.bolao.id}`}><Ticket className="h-4 w-4" />Incluir jogos</Link>
-              </Button>
-              {isAdmin && (
-                <Button asChild variant="outline" className="flex-1 sm:flex-none">
-                  <Link href="/boloes">Ver bolões</Link>
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-
-      {!loading && stats.boloes.length === 0 && (
-        <Card>
-          <Vazio
-            icone={Layers}
-            titulo="Nenhum bolão aberto"
-            acao={isAdmin && <Button asChild><Link href="/boloes/novo"><Plus className="h-4 w-4" />Criar bolão</Link></Button>}
-          >
-            {isAdmin ? 'Crie um bolão para começar a receber apostas.' : 'Assim que um bolão abrir, ele aparece aqui.'}
-          </Vazio>
-        </Card>
+      {erro && (
+        <div role="alert">
+          <Aviso titulo={erro}>
+            {data && <p>Os dados abaixo são da última atualização.</p>}
+            {tentar}
+          </Aviso>
+        </div>
       )}
 
-      <nav aria-label="Atalhos do dashboard" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {atalhos.map(item => (
-          <Link key={item.href} href={item.href} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-blue-300">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700"><item.icon className="h-5 w-5" aria-hidden /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-slate-900">{item.label}</span>
-              <span className="block truncate text-xs text-slate-500">{item.desc}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-blue-700" aria-hidden />
-          </Link>
-        ))}
-      </nav>
+      {!falhou && (
+        <div className={cn('space-y-6 transition-opacity', buscando && data && 'opacity-60')} aria-busy={buscando}>
+          <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 xl:grid-cols-4 xl:gap-6">
+            <DashboardKpiCard title="Bolões ativos" description="Em andamento" icon={Layers} color="azul" loading={carregando} value={numero(s?.activePools)}
+              onClick={data?.admin ? () => router.push('/boloes') : undefined} />
+            <DashboardKpiCard title="Jogos registrados" description="Total de apostas" icon={Ticket} color="azul" loading={carregando} value={numero(s?.registeredGames)}
+              onClick={() => router.push('/relatorios')} />
+            <DashboardKpiCard title="Participantes" description="Total de participantes" icon={Users} color="azul" loading={carregando} value={numero(s?.participants)} />
+            <DashboardKpiCard title="Total arrecadado" description="Valor recebido" icon={Wallet} color="verde" loading={carregando} value={s?.totalCollected == null ? null : formatBRL(s.totalCollected)} />
+          </div>
+
+          {carregando && <DashboardSkeleton />}
+
+          {data && (
+            <>
+              <section aria-label="Concursos">
+                <h2 className="mb-4 font-titulo text-lg font-bold text-slate-900">{filters.status === 'ativos' ? 'Concursos em andamento' : 'Concursos'}</h2>
+                {data.contests.length === 0
+                  ? <DashboardEmptyState admin={data.admin} filtrado={filtrado} onLimpar={() => setFilters(FILTROS_PADRAO)} />
+                  : (
+                    <div className={cn('grid gap-4 xl:gap-6', data.contests.length > 1 && 'xl:grid-cols-2')}>
+                      {data.contests.map(c => (
+                        <ContestCard key={c.poolId} concurso={c} admin={data.admin} onDetalhes={() => verDetalhes(c.poolId)}
+                          selecionado={data.contests.length > 1 && c.poolId === atual?.poolId} />
+                      ))}
+                    </div>
+                  )}
+              </section>
+
+              <div className="grid gap-6 lg:grid-cols-5">
+                {atual && (
+                  <Painel id="andamento" titulo="Andamento do bolão" legenda={nomeAtual} className="lg:col-span-3">
+                    <PoolTimeline etapas={atual.timeline} />
+                  </Painel>
+                )}
+                <Painel titulo="Acesso rápido" className={atual ? 'lg:col-span-2' : 'lg:col-span-5'}>
+                  <QuickActions admin={data.admin} porEmail={data.emailLogin} />
+                </Painel>
+              </div>
+
+              {data.admin && (
+                <div className="grid gap-6 lg:grid-cols-5">
+                  {atual && (
+                    <Painel titulo="Resumo financeiro" legenda={nomeAtual} className="lg:col-span-3">
+                      <FinancialSummary resumo={atual.financial} />
+                    </Painel>
+                  )}
+                  {data.services && (
+                    <Painel titulo="Status dos serviços" className={atual ? 'lg:col-span-2' : 'lg:col-span-5'}>
+                      <ServiceStatus servicos={data.services} />
+                    </Painel>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }

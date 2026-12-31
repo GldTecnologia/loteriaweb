@@ -1,6 +1,13 @@
 import type { Metadata, Viewport } from 'next'
+import { Inter, Manrope } from 'next/font/google'
 import './globals.css'
 import { ToastProvider } from '@/components/ui/toast'
+
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' })
+const manrope = Manrope({ subsets: ['latin'], weight: ['700', '800'], variable: '--font-manrope', display: 'swap' })
+
+// Aplica o menu recolhido antes da primeira pintura, para a tela não saltar
+const MENU_SALVO = `try{if(localStorage.getItem('menu_recolhido')==='1')document.documentElement.dataset.menu='recolhido'}catch{}`
 
 export const metadata: Metadata = {
   title: 'Gestão de Apostas',
@@ -23,7 +30,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className="h-full">
+    <html lang="pt-BR" className={`h-full ${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: MENU_SALVO }} /></head>
       <body className="h-full bg-background">
         <ToastProvider>{children}</ToastProvider>
       </body>

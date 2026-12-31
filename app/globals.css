@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f3f6f9;
-  --foreground: #111827;
+  --background: #f1f5f9;
+  --foreground: #0f172a;
+  --menu: 248px;
   --primary: #005ca9;
   --primary-light: #0a6bb5;
   --accent: #ffb52e;
@@ -21,20 +22,33 @@
   --color-blue-800: #004b8c;
   --color-blue-900: #003a6e;
   --color-destaque: #ffb52e;
+  --color-principal: #075e9f;
+  --color-sucesso: #16805d;
+  --color-atencao: #d97706;
+  --color-erro: #dc2626;
   --background-image-marca: linear-gradient(135deg, #06254b 0%, #075e9f 100%);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --font-titulo: var(--font-manrope), sans-serif;
 }
+
+/* Menu lateral só com ícones: sempre no tablet; no notebook, quando a pessoa recolhe (localStorage) */
+@custom-variant trilho {
+  @media (width < 64rem) { @slot; }
+  html[data-menu="recolhido"] & { @slot; }
+}
+html[data-menu="recolhido"] { --menu: 72px; }
+@media (width < 64rem) { :root { --menu: 72px; } }
 
 * { box-sizing: border-box; }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 

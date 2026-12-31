@@ -86,6 +86,19 @@ export function janelaAtual(cfg: ConfigAgendador, agora = new Date()): Janela {
   return fora
 }
 
+/** Início da próxima janela (Brasília), ou null se nada estiver ligado. */
+export function proximaJanela(cfg: ConfigAgendador, agora = new Date()): Date | null {
+  if (!cfg.ativo) return null
+  const inicios = cfg.agendamentos.filter(a => a.ativo).flatMap(a => Array.from({ length: 8 }, (_, i) => {
+    const d = new Date(agora.getTime() + i * 86_400_000)
+    if (!diasSet(a.dias_semana).has(agoraSP(d).dia)) return []
+    const data = d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+    const inicio = new Date(`${data}T${a.hora_inicio}:00-03:00`)
+    return inicio > agora ? [inicio] : []
+  }).flat())
+  return inicios.sort((a, b) => a.getTime() - b.getTime())[0] ?? null
+}
+
 /** Execução manual: confere em feriado se algum agendamento ativo do dia de referência permitir. */
 export function confereFeriadoNoDia(cfg: ConfigAgendador, referencia = new Date()): boolean {
   const { dia } = agoraSP(referencia)

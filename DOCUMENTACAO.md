@@ -131,11 +131,17 @@ Tudo roda em **um processo só** (site, APIs, WhatsApp, robô, agendador, lembre
 ---
 
 ### 2.11 Visual das telas
-- Azul `#005CA9`, degradê `#06254B`→`#075E9F` e dourado `#FFB52E`, definidos em `app/globals.css` (`@theme`). O logotipo da CAIXA **não** é usado (só o trevo e o nome de cada loteria, em `components/ModalidadeLogo.tsx`), e o cabeçalho (tablet e notebook) avisa que o sistema é independente.
-- **Navegação** (`components/Sidebar.tsx`): menu lateral no notebook, trilho de ícones no tablet, barra inferior com gaveta no celular.
+- Azul `#005CA9`, degradê `#06254B`→`#075E9F` e dourado `#FFB52E`, definidos em `app/globals.css` (`@theme`). O logotipo da CAIXA **não** é usado (só o trevo e o nome de cada loteria, em `components/ModalidadeLogo.tsx`), e o rodapé avisa que o sistema é independente.
+- **Navegação** (`components/Sidebar.tsx`): menu lateral no notebook (recolhe para só ícones; a escolha fica no `localStorage`, chave `menu_recolhido`), só ícones no tablet, barra inferior com gaveta no celular. A variante CSS `trilho:` vale quando o menu está só com ícones. Conta e saída ficam no cabeçalho (`components/layout/MenuConta.tsx`).
 - **Peças comuns** em `components/ui/pagina.tsx`: cabeçalho de página, avisos, estado vazio, carregando, interruptor, dias da semana, identificação do bolão. Cor de cada modalidade em `lib/modalidades.ts`.
 - **Tabelas:** use a classe `tabela` e `data-rotulo` em cada `<td>`; no celular cada linha vira um cartão.
 - **Marca do app** (volante inclinado com confirmação): `components/LotteryLogo.tsx`, com `showText={false}` para usar só o símbolo; os PNGs ficam em `public/` e o favicon em `app/favicon.ico`. Ao trocar os PNGs, aumente o `?v=` em `app/layout.tsx` e `app/manifest.ts`.
+
+### 2.12 Dashboard
+- **Dados:** `GET /api/dashboard?modalidade=&concurso=&bolao=&situacao=` (exige login por e-mail ou cookie de participante). Resumo financeiro e status dos serviços só vão na resposta para admin. Cálculos em `lib/dashboard.ts`, tela em `components/dashboard/`, busca em `hooks/useDashboard.ts`.
+- **Arrecadado = só o que foi pago.** Cada participante paga 1 cota por lote; se só parte dos jogos da cota estiver paga, conta proporcionalmente (igual a Relatórios).
+- **Situação do concurso é calculada**, não gravada: status do bolão, prazo, resultado publicado pela CAIXA (consultado só depois do horário do sorteio, com cache) e última conferência.
+- **Limites dos dados atuais:** a conferência de cada bolão só é conhecida pela *última* execução (`ultimo_resumo`) e o envio do resultado ao grupo não é registrado; nesses casos a linha do tempo mostra "Não disponível". Não existe status "cancelado".
 
 ## 3. Segurança
 
@@ -191,6 +197,7 @@ Sem migration, o código degrada sem quebrar: o cadastro de jogos salva sem tele
 
 **APIs novas:**
 - `cobrancas`, `cobrancas-mensal`, `participantes`, `bilhete`, `agendador`;
+- `dashboard`;
 - `acesso/solicitar`, `acesso/verificar`, `acesso/me`, `acesso/sair`.
 
 ---

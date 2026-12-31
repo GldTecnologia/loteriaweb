@@ -169,6 +169,7 @@ export async function statusAgendador() {
     tabelaExiste: st.tabelaExiste,
     colunaAgendamentos: st.colunaAgendamentos,
     habilitadoNoAmbiente: agendadorHabilitadoNoAmbiente(),
+    iniciado: st.iniciado,
     rodando: global._conf?.rodando ?? false,
     dentroDaJanela: j.dentro,
     tipoJanela: j.tipo,
